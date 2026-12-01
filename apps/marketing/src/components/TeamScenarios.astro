@@ -1,0 +1,42 @@
+---
+const scenarios = [
+  { role: "研发负责人", title: "进展，不只是一句“在做了”。", problem: "任务分散在文档和对话里，很难判断卡在哪里。", benefit: "用项目、里程碑、依赖和多种视图组织工作，把目标、负责人和当前状态放回同一份项目记录。", tags: ["项目与里程碑", "看板与时间线", "任务依赖"] },
+  { role: "技术负责人", title: "给 AI 的，不只是一个提示词。", problem: "切换工具时，需求背景和执行目标容易脱节。", benefit: "明确选择任务引用、实际代码目录和 Provider。项目资料服务于本次执行，不靠同名目录猜测上下文。", tags: ["Markdown 上下文", "明确任务引用", "自带 Provider"] },
+  { role: "项目经理", title: "交付，需要能复核的依据。", problem: "模型说完成，不代表代码、验证和任务状态都已对齐。", benefit: "回到任务核对正文、讨论和结果；把实际变更、已做验证与剩余问题分别记录，再按现有工作流处理状态。", tags: ["任务讨论", "结果记录", "人工核对"] },
+];
+---
+<section id="teams" class="section team-scenarios" aria-labelledby="teams-title">
+  <div class="container">
+    <div class="section-head">
+      <p class="eyebrow">从团队的问题出发</p>
+      <h2 id="teams-title">少一点上下文断层，<br />多一份交付共识。</h2>
+      <p>不再只问“AI 能做什么”，而是看它如何进入真实项目。先由一位指定操作者评估，再由团队复核结果。</p>
+    </div>
+    <div class="scenario-grid">
+      {scenarios.map((scenario) => (
+        <article>
+          <p class="scenario-role">{scenario.role}</p>
+          <h3>{scenario.title}</h3>
+          <p class="scenario-problem">{scenario.problem}</p>
+          <p>{scenario.benefit}</p>
+          <ul aria-label={`${scenario.role}关注的能力`}>{scenario.tags.map((tag) => <li>{tag}</li>)}</ul>
+        </article>
+      ))}
+    </div>
+    <p class="scenario-note">以上是评估场景，不是客户案例。当前 Agent 为可信本机单操作者，不提供按 PM 成员隔离的共享会话。<a href="/get-started/#team-evaluation">查看团队评估清单</a></p>
+  </div>
+</section>
+<style>
+  .team-scenarios { border-top: 1px solid var(--border); }
+  .scenario-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 36px; }
+  .scenario-grid article { border-top: 2px solid var(--accent); padding-top: 24px; min-width: 0; }
+  .scenario-role { color: var(--accent); font-size: 14px; font-weight: 600; }
+  .scenario-grid h3 { margin-block: 12px 20px; font-size: 24px; line-height: 1.5; }
+  .scenario-grid article > p:not(.scenario-role) { color: var(--muted); font-size: 16px; line-height: 1.85; }
+  .scenario-problem { margin-bottom: 16px; }
+  .scenario-grid ul { display: flex; flex-wrap: wrap; gap: 8px 16px; list-style: none; padding: 20px 0 0; font-size: 14px; color: var(--fg); }
+  .scenario-grid li { border-bottom: 1px solid var(--strong); padding-bottom: 4px; }
+  .scenario-note { margin-top: 32px; max-width: 960px; font-size: 14px; color: var(--muted); line-height: 1.8; }
+  .scenario-note a { color: var(--accent); text-decoration: underline; text-underline-offset: 4px; }
+  @media (max-width: 900px) { .scenario-grid { grid-template-columns: 1fr; gap: 28px; } .scenario-grid h3 { margin-bottom: 12px; } }
+</style>

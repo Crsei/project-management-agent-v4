@@ -4,6 +4,7 @@ import GuideLayout from '../layouts/GuideLayout.astro';
 import { appLabel, appNote, appUrl, agentWorkspaceUrl, sourceUrl } from '../lib/site';
 const providerSettingsUrl = new URL('/agent/settings/providers', appUrl).href;
 const contents = [
+  { id: 'team-evaluation', label: '团队评估清单' },
   { id: 'requirements', label: '开始之前' },
   { id: 'run', label: '全新安装' },
   { id: 'existing', label: '已有实例' },
@@ -13,10 +14,28 @@ const contents = [
   { id: 'website', label: '独立宣传站' },
 ];
 ---
-<GuideLayout title="开始自托管 Dovspace" description="在可信本机运行项目与 Agent 工作台。全新安装、已有账号和 Provider 配置分开进行，不导入其他实例的凭据或数据。" eyebrow="自托管 / 入门" contents={contents}>
+<GuideLayout title="评估与自托管 Dovspace" description="在可信本机运行项目与 Agent 工作台。全新安装、已有账号和 Provider 配置分开进行，不导入其他实例的凭据或数据。" eyebrow="团队评估 / 自托管入门" contents={contents}>
+  <section id="team-evaluation">
+    <h2>先验证一个项目，再决定是否采用</h2>
+    <p>面向研发负责人、技术负责人和项目经理的<strong>本机评估清单</strong>。这不是共享在线试用：当前由一位指定操作者运行 Agent，团队复核其结果；不要把评估实例开放给多名 Agent 使用者或直接接入公网。</p>
+    <ol class="instruction-list">
+      <li><strong>选定任务与负责人。</strong>选择一项边界清楚的非敏感任务，写下目标、验收标准与非目标；记录当前工具中需要反复解释的上下文，作为评估基线。</li>
+      <li><strong>准备独立环境。</strong>确认 Linux、工具链、存储与备份条件，分清全新安装和已有实例。先阅读安全边界，不导入生产秘密；模型调用前确认组织数据政策与 Provider 费用。</li>
+      <li><strong>完成一次有界执行。</strong>在 PM 中建立或选择任务，显式引用它；代码目录与任务目标分别确认。使用已经验证可用的 Provider，从一条小请求开始，写入、提交与发布依照原授权流程。</li>
+      <li><strong>读回结果，组织复核。</strong>保留任务引用、实际变更、验证结果、未完成项和费用记录。按当前工作流决定任务状态，不以模型回复或 Run 成功代替业务完成。</li>
+    </ol>
+    <h3>评估结束，回答三个问题</h3>
+    <ul>
+      <li>需求、任务与本次 Agent 输入，是否对应同一个明确目标？</li>
+      <li>团队能否区分对话建议、实际变更、已做验证与尚未验证的内容？</li>
+      <li>运行成本、数据流向、备份恢复和当前单操作者限制，是否符合组织要求？</li>
+    </ul>
+    <p>可记录评估前后的准备时间与复核时间，但本站不预设效率提升比例。SSO／SAML、SLA、生产多租户 Agent 隔离与高可用不在当前承诺范围；会话与持久化统一设计尚未收口。</p>
+    <div class="open-actions"><a class="btn btn-primary" href="#requirements">检查环境并开始安装</a><a class="text-link" href="/security/">阅读安全与运维边界</a></div>
+  </section>
   <section id="requirements">
     <h2>开始之前</h2>
-    <p>使用独立的 <strong>project-management-agent-v4</strong> 检出，从包含 <code>pnpm-workspace.yaml</code> 的仓库根目录执行命令。{sourceUrl && <a href={sourceUrl}>查看公开源码仓库 ↗</a>} 仓库首页不证明某个安装包对应的源码版本；请核对具体 commit 和发行清单。</p>
+    <p>使用独立的 <strong>project-management-agent-v4</strong> 检出，从包含 <code>pnpm-workspace.yaml</code> 的仓库根目录执行命令。{sourceUrl && <a href={sourceUrl}>查看公开源码仓库</a>} 仓库首页不证明某个安装包对应的源码版本；请核对具体 commit 和发行清单。</p>
     <ul>
       <li>源码运行使用 <strong>Linux、Node 24.21.0、pnpm 11.9.0</strong>、原生编译工具和 Docker Compose。</li>
       <li>PM 数据库、Markdown、附件与 Agent 数据必须属于本实例，不复用其他副本的目录或端口。</li>
@@ -25,7 +44,7 @@ const contents = [
     <p>这是可信本机、单操作者的自托管工作台，不是生产多租户 Agent 平台。先阅读<a href="/security/">安全与运维边界</a>，不要直接开放公网。</p>
   </section>
   <section id="run">
-    <h2>01 / 全新空实例安装</h2>
+    <h2>全新空实例安装</h2>
     <p>以下流程仅适用于<strong>全新空数据库与空存储</strong>。已有实例不要执行 <code>storage bind --new</code>，也不要重新初始化。</p>
     <CommandBlock label="全新 v4 安装：仓库根目录" code={`node scripts/doctor.mjs
 pnpm install --frozen-lockfile
@@ -39,16 +58,16 @@ pnpm services:start
 pnpm services:status`} />
     <p>默认入口为 <a href="http://127.0.0.1:3224/pm"><code>http://127.0.0.1:3224/pm</code></a>；PM API 为 4194、Agent API 为 4325、Web 开发上游为 4326、PostgreSQL 为 55444。启动前核对端口、进程归属和工作目录，不接管其他服务。</p>
     <p><code>bootstrap</code> 只在尚无账号和工作区时准备私有 <code>.local/setup-token</code>（0600），数据库仅保存摘要。在 Web 首次设置页输入令牌、姓名、邮箱、密码及工作区名称；不生成默认明文密码，不读取或迁入旧访问文件。已有账号或工作区即关闭设置。响应未知时先核对原结果，不盲目重新初始化。</p>
-    <a class="btn btn-primary" href={appUrl}>{appLabel}<span aria-hidden="true">↗</span></a>
+    <a class="btn btn-primary" href={appUrl}>{appLabel}</a>
     <p class="entry-note">{appNote}</p>
   </section>
   <section id="existing">
-    <h2>02 / 已有实例与账号</h2>
+    <h2>已有实例与账号</h2>
     <p>已有账号使用原密码登录，再从真实授权列表选择工作区；新用户可在已初始化实例点击“注册账号”，注册后创建自己的工作区，加入已有工作区仍需邀请或管理员明确授权。不提供默认账号，注册不验证邮箱所有权。服务不可用不等于空实例，不重置密码、不删除数据来绕过错误。</p>
     <p>升级前阅读所选源码版本的根 README、<code>docs/guides/getting-started.md</code> 和 <code>deploy/README.md</code>，准备一致的数据库、Markdown、附件和 Agent 备份。已有存储遵循原绑定／维护流程，不套用新建命令。网页重建不是数据备份。</p>
   </section>
   <section id="first-run">
-    <h2>03 / 连接 Provider</h2>
+    <h2>连接 Provider</h2>
     <ol class="instruction-list">
       <li>进入 <a href={agentWorkspaceUrl}>Agent Chat</a>。若启用了独立 Agent 访问验证，输入操作者令牌；PM 登录不能代替该身份。</li>
       <li>打开 <a href={providerSettingsUrl}>Provider 设置</a>，按所选实例配置有效账号、原生 CLI／Home 或 API 端点；只选择当前支持的模型和能力。</li>
@@ -58,7 +77,7 @@ pnpm services:status`} />
     <p>失败不会授权自动切换账号、模型或重放未知写入。原生 resume、fork 等能力依赖实际 Provider、版本与会话边界。</p>
   </section>
   <section id="scope">
-    <h2>04 / 区分 PM 目标与 Agent 文件夹</h2>
+    <h2>区分 PM 目标与 Agent 文件夹</h2>
     <p>PM 工作区／项目决定业务授权；Agent Workspace 则对应服务器上已有的独立绝对路径文件夹，不绑定 PM 项目。打开文件夹后创建 Session，也可以新建“仅对话”会话。首次执行受理后目录绑定冻结，更换执行环境需要新 Session。</p>
     <p>Files、Git、Provider 与 Session Terminal 使用同一实际执行目录；PM 资料通过明确目标的工具和引用访问。选择同名项目不会自动改绑代码目录。允许根和目录核验不是文件沙箱，也不扩大 PM 权限。</p>
     <p>模型回复、Run 成功和任务完成是不同事实。任务状态由原生授权动作和当前 Markdown 工作流决定；任务详情目前不显示交付工作台。会话与持久化仍暂沿用 Agent Chat，统一设计尚未收口。</p>

@@ -10,15 +10,17 @@ interface Props {
 const { title, description } = Astro.props;
 const pageTitle = title.includes("Dovspace") ? title : `${title} — Dovspace`;
 const currentPath = `${Astro.url.pathname.replace(/\/+$/, "")}/`;
+const canonicalUrl = new URL(currentPath, Astro.site);
 const navigation = [
   { href: "/", label: "产品" },
-  { href: "/get-started/", label: "部署方式" },
-  { href: "/plans/", label: "套餐与用量" },
+  { href: "/#teams", label: "团队场景" },
+  { href: "/security/", label: "安全边界" },
 ];
 const resources = [
   { href: "/desktop/", label: "桌面使用", description: "本地模式与运行边界" },
   { href: "/download/", label: "发行与下载状态", description: "查看版本和验证进展" },
-  { href: "/security/", label: "安全与运维", description: "身份、执行与数据边界" },
+  { href: "/get-started/", label: "自托管指南", description: "评估清单与安装步骤" },
+  { href: "/plans/", label: "套餐与用量规划", description: "当前费用与未来方案" },
 ];
 ---
 <!doctype html>
@@ -27,6 +29,8 @@ const resources = [
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalUrl} />
+    <meta property="og:url" content={canonicalUrl} />
     <meta name="theme-color" content="#ffffff" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Dovspace" />
@@ -58,9 +62,9 @@ const resources = [
               </div>
             </details>
           </nav>
-          <a class="nav-workspace" href={appUrl}>{appLabel} <span aria-hidden="true">↗</span></a>
+          {sourceUrl && <a class="nav-workspace" href={sourceUrl}>GitHub 源码</a>}
         </div>
-        <a class="btn btn-primary nav-cta" href="/get-started/">开始使用 <span aria-hidden="true">↗</span></a>
+        <a class="btn btn-primary nav-cta" href="/get-started/#team-evaluation">开始评估</a>
         <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-navigation" hidden>菜单 <span aria-hidden="true">≡</span></button>
       </div>
     </header>
@@ -74,12 +78,14 @@ const resources = [
         <nav class="footer-group" aria-label="产品导航">
           <h2>产品</h2>
           <a href="/#product">查看产品界面</a>
+          <a href="/#teams">团队场景</a>
           <a href="/#workflow">工作流程</a>
           <a href="/plans/">套餐与用量规划</a>
         </nav>
         <nav class="footer-group" aria-label="部署导航">
           <h2>部署与使用</h2>
-          <a href="/get-started/">开始自托管</a>
+          <a href="/get-started/#team-evaluation">团队评估清单</a>
+          <a href="/get-started/#requirements">自托管安装</a>
           <a href="/desktop/">桌面使用说明</a>
           <a href="/download/">发行与下载状态</a>
         </nav>
@@ -89,12 +95,12 @@ const resources = [
           <a href="/legal.html">许可与对应源码</a>
           <a href="/LICENSE">AGPL-3.0-only</a>
           <a href="/THIRD_PARTY_NOTICES.txt">第三方说明</a>
-          {sourceUrl && <a href={sourceUrl}>源码仓库 <span aria-hidden="true">↗</span></a>}
+          {sourceUrl && <a href={sourceUrl}>源码仓库</a>}
         </nav>
       </div>
       <div class="container footer-notes">
         <p>面向可信本机、单操作者。PM 账号与 Agent 身份独立；文件目录不是沙箱。</p>
-        <p>已有运行实例？<a href={appUrl}>{appLabel} <span aria-hidden="true">↗</span></a> · {appNote}</p>
+        <p>已有运行实例？<a href={appUrl}>{appLabel}</a> · {appNote}</p>
       </div>
     </footer>
     <script>
@@ -116,6 +122,13 @@ const resources = [
         toggle.addEventListener("click", () => {
           toggle.setAttribute("aria-expanded", String(toggle.getAttribute("aria-expanded") !== "true"));
           updateMenu();
+        });
+        panel.addEventListener("click", (event) => {
+          // Collapse before the browser scrolls to a same-page section, so the
+          // expanded sticky menu cannot cover the destination on mobile.
+          if (!(event.target instanceof Element) || !event.target.closest("a")) return;
+          if (resources) resources.open = false;
+          closeMenu();
         });
         header.addEventListener("keydown", (event) => {
           if (event.key !== "Escape") return;

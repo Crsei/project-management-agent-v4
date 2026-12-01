@@ -81,9 +81,9 @@
 .marketing .text-link { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; color: var(--accent); font-size: 14px; font-weight: 500; text-decoration: underline; text-underline-offset: 4px; }
 .marketing .text-link:hover { color: var(--accent-hover); }
 .marketing .tile { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--card); }
-.marketing .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 100px; color: var(--muted); background: var(--card); font-size: 12px; font-weight: 500; }
+.marketing .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 100px; color: var(--muted); background: var(--card); font-size: 14px; font-weight: 500; }
 .marketing .open-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
-.marketing .small-note { color: var(--muted); font-size: 13px; line-height: 1.8; }
+.marketing .small-note { color: var(--muted); font-size: 14px; line-height: 1.8; }
 .marketing .skip-link { position: fixed; left: 16px; top: 10px; transform: translateY(calc(-100% - 20px)); z-index: 100; background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: var(--radius-control); }
 .marketing .skip-link:focus { transform: none; }
 .marketing .nav { position: sticky; top: 0; z-index: 30; background: var(--bg); border-bottom: 1px solid var(--border); }
@@ -95,7 +95,7 @@
 .marketing .nav-links > a, .marketing .nav-resources > summary { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding-block: 10px; cursor: pointer; white-space: nowrap; }
 .marketing .nav-links a:hover, .marketing .nav-resources > summary:hover { color: var(--fg); }
 .marketing .nav-links [aria-current="page"], .marketing .nav-resources[data-current] > summary { color: var(--accent); font-weight: 600; }
-.marketing .nav-workspace { color: var(--muted); font-size: 13px; white-space: nowrap; padding-block: 10px; }
+.marketing .nav-workspace { color: var(--muted); font-size: 14px; white-space: nowrap; padding-block: 10px; }
 .marketing .nav-workspace:hover { color: var(--fg); text-decoration: underline; text-underline-offset: 4px; }
 .marketing .nav-cta { flex-shrink: 0; }
 .marketing .nav-resources { position: relative; }
@@ -107,22 +107,22 @@
 .marketing .nav-resource-list a { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--radius-control); }
 .marketing .nav-resource-list a:hover { background: var(--surface); }
 .marketing .nav-resource-list strong { color: var(--fg); font-size: 14px; font-weight: 500; }
-.marketing .nav-resource-list span { color: var(--muted); font-size: 12px; }
-.marketing .nav-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 8px; border: 1px solid var(--control-border); border-radius: var(--radius-control); color: var(--fg); background: var(--bg); font-size: 13px; cursor: pointer; }
+.marketing .nav-resource-list span { color: var(--muted); font-size: 14px; }
+.marketing .nav-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 8px; border: 1px solid var(--control-border); border-radius: var(--radius-control); color: var(--fg); background: var(--bg); font-size: 14px; cursor: pointer; }
 .marketing .footer { padding: 64px 0 28px; border-top: 1px solid var(--border); background: var(--surface); }
 .marketing .footer-inner { display: grid; grid-template-columns: minmax(240px,1.4fr) repeat(3,minmax(0,1fr)); gap: 40px; }
 .marketing .footer-brand { display: inline-flex; align-items: center; gap: 10px; font-size: 23px; font-weight: 600; letter-spacing: -.04em; }
 .marketing .footer-tagline { max-width: 270px; margin-top: 16px; color: var(--muted); font-size: 14px; }
 .marketing .footer-group { display: grid; align-content: start; gap: 8px; }
-.marketing .footer-group h2 { margin: 0 0 9px; font-size: 13px; letter-spacing: 0; line-height: 1.7; }
-.marketing .footer-group a { width: fit-content; min-height: 32px; padding-block: 4px; color: var(--muted); font-size: 13px; }
+.marketing .footer-group h2 { margin: 0 0 9px; font-size: 14px; letter-spacing: 0; line-height: 1.7; }
+.marketing .footer-group a { width: fit-content; min-height: 32px; padding-block: 4px; color: var(--muted); font-size: 14px; }
 .marketing .footer-group a:hover { color: var(--fg); text-decoration: underline; text-underline-offset: 4px; }
-.marketing .footer-notes { display: grid; gap: 10px; margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; line-height: 1.8; }
+.marketing .footer-notes { display: grid; gap: 10px; margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--border); color: var(--muted); font-size: 14px; line-height: 1.8; }
 .marketing .footer-notes a { text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 1100px) {
   .marketing .nav-inner { gap: 20px; }
   .marketing .nav-links { gap: 18px; }
-  .marketing .nav-workspace { font-size: 12px; }
+  .marketing .nav-workspace { font-size: 14px; }
   .marketing .footer-inner { gap: 28px; }
 }
 @media (max-width: 900px) {
@@ -145,11 +145,11 @@
   .marketing .brand { gap: 7px; font-size: 20px; }
   .marketing .brand-mark { width: 28px; height: 28px; }
   .marketing .nav-inner { gap: 8px; }
-  .marketing .nav-cta { padding-inline: 12px; font-size: 13px; }
+  .marketing .nav-cta { padding-inline: 12px; font-size: 14px; }
   .marketing .nav-toggle { padding-inline: 8px; }
   .marketing .footer { padding-top: 48px; }
   .marketing .footer-inner { gap: 28px 14px; }
-  .marketing .footer-group a { font-size: 12px; min-height: 36px; }
+  .marketing .footer-group a { font-size: 14px; min-height: 36px; }
   .marketing .footer-notes { margin-top: 32px; }
 }
 @media (prefers-reduced-motion: reduce) {

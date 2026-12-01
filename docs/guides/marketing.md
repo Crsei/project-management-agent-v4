@@ -4,9 +4,9 @@
 
 ## 当前范围
 
-`apps/marketing` 是独立的 Astro 静态站，六个公开路由为首页 `/`、自托管 `/get-started/`、桌面 `/desktop/`、下载与发行状态 `/download/`、套餐与用量规划 `/plans/`、安全与运维 `/security/`。全站统一展示 Dovspace；导航与首屏的“开始使用”进入自托管指南，不是尚未闭合验收的安装包或尚未开放的云套餐。
+`apps/marketing` 是独立的 Astro 静态站，六个公开路由为首页 `/`、自托管 `/get-started/`、桌面 `/desktop/`、下载与发行状态 `/download/`、套餐与用量规划 `/plans/`、安全与运维 `/security/`。全站统一展示 Dovspace；导航的“开始评估”和首屏的“开始团队评估”进入自托管指南的团队评估清单，不是尚未闭合验收的安装包或尚未开放的云套餐。
 
-六个路由共用浅色产品型设计系统；首页以真实产品图、可切换展示、深色工作流、交错能力说明、紧凑 Provider 列表和实际使用入口组织内容，不再连续重复文字卡片。`SiteLayout` 加载 `styles/site.css`，`GuideLayout` 叠加 `styles/guide.css` 的目录与长文排版，下载页单独加载 `styles/download.css`，不另设页面主题。
+六个路由共用浅色产品型设计系统；首页以企业研发与项目管理团队的评估场景、真实产品图、可切换展示、深色工作流、紧凑 Provider 列表、采用 FAQ 和评估入口组织内容，不再连续重复文字卡片。`SiteLayout` 加载 `styles/site.css`，`GuideLayout` 叠加 `styles/guide.css` 的目录与长文排版，下载页单独加载 `styles/download.css`，不另设页面主题。
 
 ### 设计 Token 与组件
 
@@ -23,13 +23,28 @@
 - `ProductImage`：统一原比例图片容器、响应式素材、替代说明、真实性标注与原图入口。
 - `ProductShowcase`：项目管理／Agent Chat／结果核对三个可访问 Tab，含各自进一步了解入口。
 - `WorkflowStory`：定义 Issue → 明确执行目标 → 执行并查看结果 → 回到项目核对的连接式流程及真实读回图。它是操作顺序说明，不是自动执行、模型回放或自动完成承诺。
-- `CapabilitySections`、`TrustAndNextSteps`：交错项目／Markdown 展示、紧凑 Provider 状态、部署选择、简洁限制摘要及最终 CTA。
+- `TeamScenarios`：研发负责人、技术负责人、项目经理的评估问题与对应能力；明确不是客户案例，不暗示共享 Agent 会话。
+- `CapabilitySections`、`TrustAndNextSteps`：紧凑 Provider 状态、采用方式、可键盘展开的 FAQ 及最终评估 CTA。
 
-全站保留现有 DM Sans、中文回退字体及 JetBrains Mono，不替换字体、产品标志或截图文件。新的编排参考 Plane 的产品优先和明暗层次、agentes.chat 的场景叙事、Magpie 的紧凑功能展示，不复制三站源码、图片、品牌资产或文案。已有第三方图标与原始视觉来源记录继续按 [LICENSE.t3code](../../LICENSE.t3code) 及随附许可保留，不因重构改授根许可证。
+全站保留现有 DM Sans、中文回退字体及 JetBrains Mono，不替换字体、产品标志或截图文件。本轮在原有设计上，参考 Jira 的团队场景、Cursor 的产品演示和 Basecamp 的具体使用路径；不复制其源码、图片、品牌资产或文案，不使用其客户标志作本项目背书。已有第三方图标与原始视觉来源记录继续按 [LICENSE.t3code](../../LICENSE.t3code) 及随附许可保留，不因重构改授根许可证。
 
 本站产品标志使用用户于 2026-11-15 批准的 Dovspace 矢量重建稿（不带额外翼折扇面），规范源为 [`apps/web/public/dovspace.svg`](../../apps/web/public/dovspace.svg)；这是按所提供验证图重建并获批的资产，不冒充原始设计文件或已注册商标。营销站的 `/dovspace.svg` 与 `/favicon.svg` 同步使用该彩色标志，引用统一带 `?v=20261115` 缓存版本；不滤色、不重绘图形或另加背景。所有页面共用 `SiteLayout` 的页首／页脚，下载页应用图标也使用同一素材；Dovspace 文字及原字体文件保留。文字相邻的图像用空替代文本避免重复朗读，品牌首页链接保留明确的可访问名称；README 直接引用规范源。第三方 Provider 标志、字体、截图及其来源记录不随产品品牌替换，此同步也不关闭原生发行或第三方许可门禁。
 
 P0 文案区分一次性首次设置与原账号登录、PM 与 Agent 身份、文件夹／Session 与 PM 目标、取消与未知结果，以及桌面本地模式／更新器边界。可信本机、单 Agent 操作者不是公网多租户承诺；目录不是沙箱，Run 成功不代表任务完成。会话与持久化仍暂沿用 Agent Chat，统一设计尚未收口。
+
+## 企业团队定位与对标依据
+
+页面面向企业研发与项目管理团队，但当前产品采用路径仍为**指定单操作者的可信本机评估**，不是已就绪的企业 SaaS。`/get-started/#team-evaluation` 给出选任务、准备环境、有界执行、结果复核的清单；不新增表单、客户数据采集、支付、订阅或权限。
+
+2026-12-01 查阅的一手商业依据与页面启发如下。公司收入不等于单产品收入，年化收入不等于利润；这些是设计参考，不代表本项目有相同业绩或能力。
+
+| 对标 | 已公开商业依据 | 本站采用的内容组织方法 |
+| --- | --- | --- |
+| Jira / Atlassian | [FY26 Q4 股东信](https://www.atlassian.com/blog/announcements/shareholder-letter-q4fy26)披露季度收入 18 亿美元及 GAAP 营业利润率 12%，属于公司口径 | [Jira 官网](https://www.atlassian.com/software/jira)按团队和场景说明价值；本站对应研发、技术、项目管理三类职责 |
+| Cursor | [2025-11-13 官方公告](https://cursor.com/blog/series-d)披露年化收入超过 10 亿美元，不据此推断净利润 | [官网](https://cursor.com/)产品定位与界面演示优先；本站保留真实合成数据截图和明确标注 |
+| Basecamp / 37signals | [公司盈利说明](https://37signals.com/04)称经营以来历年盈利，未在此披露具体利润金额 | [Basecamp 官网](https://basecamp.com/)用具体工作场景和清晰起步路径解释产品；本站转化目标为可执行的评估清单 |
+
+不复制“全公司立即上线”“完全离线”“数据绝不外发”“SSO／SLA 已提供”等不符合现状的承诺。外部 Provider 可接收选定上下文，相关数据政策与费用须由组织核实；会话与持久化仍暂沿用 Agent Chat，统一设计尚未收口。
 
 ## 套餐与用量内容边界
 
@@ -52,10 +67,11 @@ pnpm dev:marketing
 # 检查和构建由集成人员在修改合并后统一执行
 pnpm typecheck:marketing
 pnpm build:marketing
+node apps/marketing/scripts/check-site.mjs
 pnpm preview:marketing
 ```
 
-开发和静态预览都绑定 `http://127.0.0.1:4330/`，不要同时占用该端口；`preview` 读取已有的 `apps/marketing/dist/`，不会代替构建。`typecheck` 执行 Astro／TypeScript 检查；`build` 生成该静态产物目录，不重建 PM／Agent／Web 工作台。
+开发和静态预览都绑定 `http://127.0.0.1:4330/`，不要同时占用该端口；`preview` 读取已有的 `apps/marketing/dist/`，不会代替构建。`typecheck` 执行 Astro／TypeScript 检查；`check-site.mjs` 对已构建六页检查站内路径／片段、canonical、站点地图、评估入口与许可文件，不代替浏览器或 Provider 验收；`build` 生成该静态产物目录，不重建 PM／Agent／Web 工作台。
 
 Astro 接受有／无尾斜线的请求，站内导航仍统一使用带尾斜线页面地址；这样本地静态预览可直接访问原样随附、没有扩展名的 `/LICENSE`，不会被页面尾斜线守卫错误拒绝。实际静态托管也须保留该文件及其他许可资源的访问。
 
@@ -68,7 +84,7 @@ Astro 接受有／无尾斜线的请求，站内导航仍统一使用带尾斜�
 
 旧 `PUBLIC_WORKSPACE_URL` 已移除，须迁移到 `PUBLIC_APP_URL`。`PUBLIC_DESKTOP_RELEASE_URL` 也已移除：一个任意配置的发行页不能启用下载。发行状态改为下述人工核对的静态清单，不由环境变量或访问页面时的请求决定。
 
-页面各自提供标题与描述，布局输出 description、Open Graph 的站点名／语言／标题／描述，以及 Twitter summary 标题／描述。尚未确定正式宣传站域名，因此不生成 canonical、`og:url` 或虚构分享图地址，也不把本地 4330 地址当成公开元信息；无需设置站点域名变量。
+正式宣传站主域名为 `https://dovspace.cn`，在 Astro `site` 中固定。六页各自提供标题与描述，共享 canonical、Open Graph 站点名／语言／URL／标题／描述，以及 Twitter summary 标题／描述；不虚构分享图或将本地 4330 地址写入元信息。`/sitemap.xml` 只包含六个公开页面，`/robots.txt` 指向该站点地图。不保证搜索引擎已收录；移植到其他域名时须同步更新 Astro site、robots 与静态检查中的域名。
 
 ## 产品图与发行材料
 
@@ -80,7 +96,7 @@ Astro 接受有／无尾斜线的请求，站内导航仍统一使用带尾斜�
 
 ## 响应式与键盘实现
 
-公共布局提供首个键盘入口“跳到主要内容”和可聚焦的 `main`。主要导航优先展示产品、部署方式、套餐与用量；桌面、发行与安全放入原生“文档与资源”菜单，六个路由均有当前页标记和页脚入口。900px 及以下启用可键盘操作的移动菜单，Escape 先关闭资源子菜单，再关闭移动导航并返回触发按钮；无 JavaScript 时导航保持可见，资源菜单仍由原生 `details` 工作。
+公共布局提供首个键盘入口“跳到主要内容”和可聚焦的 `main`。主要导航优先展示产品、团队场景、安全边界；自托管、套餐规划、桌面和发行放入原生“文档与资源”菜单。本地工作台入口保留在页脚及安装指南，不作为公网访客的主要转化入口，六个路由均有当前页标记和页脚入口。900px 及以下启用可键盘操作的移动菜单，Escape 先关闭资源子菜单，再关闭移动导航并返回触发按钮；无 JavaScript 时导航保持可见，资源菜单仍由原生 `details` 工作。
 
 产品 Tab 支持方向键循环切换、Home／End、Enter／空格和可见选中状态；无 JavaScript 时三个面板全部展示，Tab 链接直接定位对应内容。指南目录在窄屏转入文档流；套餐卡片在窄屏改为单列，FAQ 和下载证据使用原生详情折叠。
 
@@ -98,6 +114,6 @@ Astro 接受有／无尾斜线的请求，站内导航仍统一使用带尾斜�
 
 ## 部署与许可
 
-宣传站没有确定的正式公网托管地址，4330 仅为本地开发／预览。静态产物只部署到明确指定的宣传站入口，不覆盖 3224 工作台，不因宣传页修改而重建或重启 PM／Agent；临时预览成功不能写成正式部署成功。
+宣传站正式入口为 `https://dovspace.cn`；`www.dovspace.cn`、`dovspace.work` 和 `www.dovspace.work` 重定向至主域名。4330 仅为本地开发／预览。静态产物只部署到明确指定的宣传站入口，不覆盖 3224 工作台，不因宣传页修改而重建或重启 PM／Agent；临时预览成功不能写成正式部署成功。
 
 本站不新增跟踪、营销账号、收集表单、执行权限或工作台认证。项目自有代码采用 AGPL-3.0-only，第三方材料保留各自原始许可；站点展示不构成全仓分发授权。字体、素材、最终产物 notices 与当前成品对应源码的门禁以[第三方说明](../../THIRD_PARTY_NOTICES.md#release-blockers)为准。营销产物继续随附 `/THIRD_PARTY_NOTICES.txt`、`/LICENSE.t3code` 和适用的原始第三方许可。

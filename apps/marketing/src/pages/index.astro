@@ -1,5 +1,6 @@
 ---
 import SiteLayout from "../layouts/SiteLayout.astro";
+import TeamScenarios from "../components/TeamScenarios.astro";
 import ProductHero from "../components/ProductHero.astro";
 import ProductShowcase from "../components/ProductShowcase.astro";
 import WorkflowStory from "../components/WorkflowStory.astro";
@@ -8,10 +9,11 @@ import TrustAndNextSteps from "../components/TrustAndNextSteps.astro";
 ---
 
 <SiteLayout
-  title="Dovspace · 从项目任务，到可核对的 Agent 交付"
-  description="Dovspace 将项目任务、Markdown 文档与 Agent Chat 衔接起来。查看真实产品界面，了解可信本机自托管、明确任务引用与结果核对。"
+  title="Dovspace · 面向研发团队的项目与 AI 协作工作台"
+  description="为研发与项目管理团队连接需求、项目任务、Markdown 与 Agent Chat。查看真实产品界面，从可信本机、单操作者评估开始，核对 AI 执行与项目交付。"
 >
   <ProductHero />
+  <TeamScenarios />
   <ProductShowcase />
   <WorkflowStory />
   <CapabilitySections />

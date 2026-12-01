@@ -44,20 +44,19 @@ const views = [
 <section id={id} class="section surface-soft product-showcase" aria-labelledby={`${id}-title`} data-product-showcase data-initial-tab={initialTab}>
   <div class="container">
     <div class="section-head product-showcase-head">
-      <p class="eyebrow">ONE PROJECT. THREE PERSPECTIVES.</p>
-      <h2 id={`${id}-title`}>项目、对话、记录。<br />工作有上下文，结果可核对。</h2>
-      <p>从项目看板到 Agent Chat，再回到任务详情。看清每一步的目标，也分清界面展示与实际执行。</p>
+      <p class="eyebrow">真实产品，而非概念图</p>
+      <h2 id={`${id}-title`}>从项目到 Agent，<br />不丢掉工作的来龙去脉。</h2>
+      <p>切换三个视角，看看任务如何组织、上下文如何引用、结果如何复核。以下均为真实界面，使用隔离的合成演示数据。</p>
     </div>
 
     <nav class="product-tabs" aria-label="产品界面" data-product-tablist>
-      {views.map((view, index) => (
+      {views.map((view) => (
         <a
           id={`${id}-tab-${view.family}`}
           href={`#${id}-panel-${view.family}`}
           class="product-tab"
           data-product-tab={view.family}
         >
-          <span class="product-tab-number" aria-hidden="true">0{index + 1}</span>
           <span class="product-tab-copy"><strong>{view.label}</strong><span>{view.hint}</span></span>
         </a>
       ))}
@@ -75,7 +74,7 @@ const views = [
             <div>
               <h3 id={`${id}-heading-${view.family}`}>{view.title}</h3>
               <p>{view.summary}</p>
-              <a class="text-link" href={view.href}>{view.linkLabel} <span aria-hidden="true">↗</span></a>
+              <a class="text-link" href={view.href}>{view.linkLabel}</a>
             </div>
             <span class="pill product-capture-badge">{view.badge}</span>
           </div>
@@ -91,9 +90,9 @@ const views = [
         <p>采集未调用模型，也不是 Provider 验收。Agent Chat 展示未发送草稿；结果核对展示人工保存与刷新读回。实际 Chat 执行需要操作者自行配置 Provider，Run 成功不等于任务完成。</p>
         <p>截图使用当时含未提交修改的实际产物，并非正式发行版或干净 HEAD 的对应源码证明。会话与持久化统一设计尚未收口；PM 身份与 Agent 操作者身份独立，目录不是沙箱。</p>
         <div class="product-provenance-links">
-          <a class="text-link" href="/screenshots/SOURCE.json">截图来源清单 <span aria-hidden="true">↗</span></a>
-          <a class="text-link" href="/screenshots/PM-SOURCE.json">PM 源码摘要 <span aria-hidden="true">↗</span></a>
-          <a class="text-link" href="/screenshots/RUNTIME.json">采集运行记录 <span aria-hidden="true">↗</span></a>
+          <a class="text-link" href="/screenshots/SOURCE.json">截图来源清单</a>
+          <a class="text-link" href="/screenshots/PM-SOURCE.json">PM 源码摘要</a>
+          <a class="text-link" href="/screenshots/RUNTIME.json">采集运行记录</a>
         </div>
       </div>
     </details>
@@ -205,16 +204,6 @@ const views = [
     box-shadow: inset 0 0 0 1px var(--accent);
   }
 
-  .product-tab-number {
-    flex-shrink: 0;
-    color: var(--dim);
-    font: 12px/1.6 var(--mono);
-  }
-
-  .product-tab[aria-selected="true"] .product-tab-number {
-    color: var(--accent);
-  }
-
   .product-tab-copy {
     display: grid;
     min-width: 0;
@@ -229,7 +218,7 @@ const views = [
 
   .product-tab-copy > span {
     color: var(--muted);
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.7;
   }
 
@@ -269,7 +258,7 @@ const views = [
 
   .product-panel-head p {
     color: var(--muted);
-    font-size: 15px;
+    font-size: 16px;
     line-height: 1.8;
   }
 
@@ -281,7 +270,7 @@ const views = [
     flex-shrink: 0;
     margin-top: 3px;
     color: var(--muted);
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 400;
     line-height: 1.7;
   }
@@ -290,7 +279,7 @@ const views = [
     margin-top: 28px;
     border-bottom: 1px solid var(--border);
     color: var(--muted);
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.85;
   }
 
@@ -350,16 +339,12 @@ const views = [
       text-align: center;
     }
 
-    .product-tab-number {
-      display: none;
-    }
-
     .product-tab-copy strong {
       font-size: 14px;
     }
 
     .product-tab-copy > span {
-      font-size: 11px;
+      font-size: 14px;
     }
 
     .product-panel-head h3 {

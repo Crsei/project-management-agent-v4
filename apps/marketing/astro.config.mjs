@@ -1,6 +1,7 @@
 import { defineConfig } from "astro/config";
 
 export default defineConfig({
+  site: "https://dovspace.cn",
   output: "static",
   // Keep extensionless static notices such as /LICENSE reachable in preview.
   trailingSlash: "ignore",
