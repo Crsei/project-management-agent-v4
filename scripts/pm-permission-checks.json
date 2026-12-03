@@ -16,8 +16,8 @@
         "apps/server/agent/src/agent-workspaces.test.ts",
         "apps/server/agent/src/paths.test.ts",
         "apps/server/agent/src/mcp/grants.test.ts",
-        "apps/web/src/features/agent/src/chat/output-presenter.test.ts",
-        "apps/web/src/features/agent/src/pm/pm-chat-bridge.test.ts"
+        "apps/agent-web/src/features/agent/src/chat/output-presenter.test.ts",
+        "apps/agent-web/src/features/agent/src/pm/pm-chat-bridge.test.ts"
       ]
     },
     "protocol": {

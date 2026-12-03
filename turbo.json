@@ -140,8 +140,8 @@
     "//#lint:gateway": {
       "dependsOn": [],
       "inputs": [
-        "apps/server/gateway.ts",
-        "apps/server/gateway.test.ts"
+        "apps/server/gateway/src/**",
+        "apps/server/gateway/tests/**"
       ],
       "outputs": [],
       "cache": true
@@ -151,7 +151,7 @@
       "inputs": [
         "apps/server/agent/**",
         "apps/server/cc-switch-host/**",
-        "apps/web/src/features/agent/**",
+        "apps/agent-web/src/features/agent/**",
         "apps/desktop/**",
         "apps/marketing/**",
         "packages/agent-contracts/**",
@@ -357,8 +357,8 @@
         "apps/server/pm/src/**",
         "apps/server/pm/tests/**",
         "apps/server/worker/src/**",
-        "apps/server/gateway.ts",
-        "apps/server/gateway.test.ts",
+        "apps/server/gateway/src/**",
+        "apps/server/gateway/tests/**",
         "apps/web/src/**",
         "packages/**",
         "scripts/*.ts",
