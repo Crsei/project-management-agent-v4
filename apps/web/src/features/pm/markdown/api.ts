@@ -2,6 +2,7 @@ import type { Diagnostic, FileRecord, UnsupportedFile, WorkspaceSnapshot, SavedV
 import type { GraphData, GraphQuery } from '@pm-schema/graph';
 import type { MigrationRequest, MigrationPlan, MigrationResult, MigrationSummary } from '@pm-core/migrations';
 import { coreCreationAttemptSchema, coreCreationFileRecordSchema, type CoreCreationAttempt } from '../../../../../../packages/contracts/src/core-creation';
+import { pmApiUrl } from '@/lib/api-base';
 
 export type { MigrationRequest, MigrationPlan, MigrationResult, MigrationSummary, ProtocolConfiguration };
 export interface ConfigurationResponse { config: ProtocolConfiguration; revision: string; diagnostics: Diagnostic[] }
@@ -40,7 +41,7 @@ export interface CoreClient {
   context: (id: string) => Promise<{ id: string; markdown: string }>;
 }
 export function createCoreClient(workspaceId: string): CoreClient {
-  const base = `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/core`;
+  const base = pmApiUrl(`/api/v1/workspaces/${encodeURIComponent(workspaceId)}/core`);
   async function request<T>(path: string, method = 'GET', body?: unknown, idempotencyKey?: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(`${base}${path}`, {
     method,

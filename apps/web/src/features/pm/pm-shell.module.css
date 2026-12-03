@@ -67,16 +67,13 @@
 }
 
 .railLink:hover {
-  background: var(--surface-hover);
+  background: var(--surface-sidebar-hover, var(--surface-hover));
   color: var(--foreground);
 }
 
 .railLink[aria-current="page"] {
-  background: var(--glass-state);
+  background: var(--surface-sidebar-hover, var(--glass-state));
   color: var(--foreground);
-  box-shadow:
-    inset 0 1px 0 var(--glass-state-rim),
-    inset 0 0 0 1px var(--glass-state-edge);
 }
 
 .railLink:focus-visible {
@@ -110,16 +107,13 @@
 }
 
 .navigationLink:hover {
-  background: var(--surface-hover);
+  background: var(--surface-sidebar-hover, var(--surface-hover));
   color: var(--foreground);
 }
 
 .navigationLink[aria-current="page"] {
-  background: var(--glass-state);
+  background: var(--surface-sidebar-hover, var(--glass-state));
   color: var(--foreground);
-  box-shadow:
-    inset 0 1px 0 var(--glass-state-rim),
-    inset 0 0 0 1px var(--glass-state-edge);
 }
 
 .navigationLink:focus-visible,

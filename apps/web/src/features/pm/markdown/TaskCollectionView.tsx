@@ -14,11 +14,11 @@ import { TaskPersonalList } from './TaskPersonalList';
 import { taskStateLabel } from './task-status-label';
 import { filterTaskCollectionAttention, taskBoardFiles, type TaskScope } from './task-collection-model';
 import { useChangeAttention } from './change-history';
+import { TaskCardAgentRun, useTaskAgentRuns } from './task-agent-runs';
 import type { QueryExpression } from '@pm-schema/query';
 import type { WorkspaceController } from './controller';
 import type { ScheduleViewProps } from './workspace';
 import './task-list-scope.css';
-import { TaskAssignmentPanel } from './TaskAssignmentPanel';
 
 const priorityLabels: Record<string, string> = { urgent: '紧急', high: '高', medium: '中', low: '低' };
 
@@ -51,6 +51,10 @@ export function TaskCollectionView({ controller: c, en, renderSchedule, toolbarT
   const showCompletedTasks = useWorkspaceStore(state => state.showCompletedTasks);
   const display = useDisplayDateTime();
   const { workspace } = usePmService();
+  const agentRuns = useTaskAgentRuns(workspace?.id, c.projectId || undefined);
+  const renderAgentRun = (file: FileRecord) => file.entity.entity === 'work_item'
+    ? <TaskCardAgentRun runs={agentRuns.byTask.get(file.id)} en={en} />
+    : null;
   const navigate = useNavigate();
   const location = useLocation();
   const { workspaceSlug } = useParams<{ workspaceSlug: string }>();
@@ -90,32 +94,34 @@ export function TaskCollectionView({ controller: c, en, renderSchedule, toolbarT
   if (!collection) return null;
   if (c.scopePending) return <p className="task-scope-notice" role="status">{en ? 'Reading your personal task context…' : '正在读取个人任务上下文…'}</p>;
   if (c.scopeError) return null;
-  if (!collection.files.length) {
-    const important = scope === 'important' && !c.pendingChangesOnly;
-    return <div className="task-collection-content">{notice}<div className="task-empty-state" role="status"><Bookmark size={22} aria-hidden="true" /><strong>{c.pendingChangesOnly ? (en ? 'No pending changes' : '没有待审阅变更') : important ? (en ? 'Nothing watched yet' : '暂无关注的任务') : (en ? 'No tasks in this scope' : '此范围暂无任务')}</strong><p>{important ? (en ? 'Use the watch action on any task to keep it here. Watching is private and does not change the task.' : '在任意任务中点击关注，即可把任务加入这里。关注仅本人可见，不会改变任务状态。') : (en ? 'Adjust the filters or create a task in an authorized project.' : '调整筛选条件，或在有权限的项目中新建任务。')}</p></div></div>;
+  const board = c.prefs.layout === 'kanban';
+  const importantEmpty = scope === 'important' && !c.pendingChangesOnly;
+  if (!collection.files.length && (!board || importantEmpty || c.pendingChangesOnly)) {
+    return <div className="task-collection-content">{notice}<div className="task-empty-state" role="status"><Bookmark size={22} aria-hidden="true" /><strong>{c.pendingChangesOnly ? (en ? 'No pending changes' : '没有待审阅变更') : importantEmpty ? (en ? 'Nothing watched yet' : '暂无关注的任务') : (en ? 'No tasks in this scope' : '此范围暂无任务')}</strong><p>{importantEmpty ? (en ? 'Use the watch action on any task to keep it here. Watching is private and does not change the task.' : '在任意任务中点击关注，即可把任务加入这里。关注仅本人可见，不会改变任务状态。') : (en ? 'Adjust the filters or create a task in an authorized project.' : '调整筛选条件，或在有权限的项目中新建任务。')}</p></div></div>;
   }
-  if (personal && c.prefs.layout === 'list') return <>{notice}<TaskAssignmentPanel controller={c} files={collection.files} en={en} /><TaskPersonalList controller={c} en={en} today={personal.today} actorId={personal.actorId} collection={collection} pendingOnly={c.pendingChangesOnly} renderAttention={adornment} /></>;
+  if (personal && c.prefs.layout === 'list') return <>{notice}<TaskPersonalList controller={c} en={en} today={personal.today} actorId={personal.actorId} collection={collection} pendingOnly={c.pendingChangesOnly} renderAttention={adornment} /></>;
   const workflow = workflowFor('work_item', c.configuration);
   const renderContextMenu: ContextMenuRenderer = (trigger, actions, file) => file?.entity.entity === 'work_item'
     ? <TaskTableContextMenu key={file.id} file={file} controller={c} en={en} trigger={trigger} />
     : renderCollectionContextMenu(trigger, actions);
-  const board = c.prefs.layout === 'kanban';
   const timeline = c.prefs.layout === 'gantt';
   const scheduled = c.prefs.layout === 'calendar' || c.prefs.layout === 'gantt';
-  // Lists group all/important tasks by workflow state; boards keep every task in its column; gantt keeps one open lane plus terminal drawers; the calendar shows open tasks only.
-  const boardFiles = taskBoardFiles(collection, showCompletedTasks, c.pendingChangesOnly);
+  // Lists group all/important tasks by workflow state; boards keep every task in its column within the completed window; gantt keeps one open lane plus terminal drawers; the calendar shows open tasks only.
+  const boardFiles = taskBoardFiles(collection, showCompletedTasks, c.pendingChangesOnly, c.prefs.completedWindow);
   const grouped = board ? [{ id: 'open', files: boardFiles, due: undefined }] : scheduled ? [{ id: 'open', files: c.pendingChangesOnly ? collection.files : collection.open, due: undefined }] : collection.groups;
   const terminalDrawers = timeline;
   function render(files: FileRecord[], terminal = false) {
     if (!terminal && (c.prefs.layout === 'calendar' || c.prefs.layout === 'gantt')) return renderSchedule({ files, layout: c.prefs.layout, contextFiles: c.files, configuration: c.configuration, projectId: c.projectId || c.prefs.project || undefined, toolbarTarget, onSelect: c.select, onPatch: c.patch, canEdit: c.canEdit, ...(c.canWrite && !c.writesBlocked && !c.configurationInvalid && !c.busy && (!personal || personal.actorId) ? { onCreate: (due: string) => c.openCreate(workflow?.initial, undefined, { due }) } : {}) });
-    if (!terminal && c.prefs.layout !== 'list') return <PMView {...c.viewProps} files={files} renderContextMenu={renderContextMenu} renderItemAdornment={adornment} />;
+    if (!terminal && c.prefs.layout !== 'list') return <PMView {...c.viewProps} files={files} renderContextMenu={renderContextMenu} renderItemAdornment={adornment} renderAgentRun={renderAgentRun} />;
     return <TooltipProvider delayDuration={300}><div className={`task-native-table${c.projectId ? ' task-native-table-project' : ''}`}><div className="task-list-columns" aria-hidden="true"><span>{en ? 'Task' : '任务'}</span><span>{en ? 'Status' : '状态'}</span><span>{en ? 'Assignee' : '负责人'}</span><span>{en ? 'Priority' : '优先级'}</span><span>{en ? 'Due' : '截止'}</span>{!c.projectId && <span>{en ? 'Project' : '项目'}</span>}<span /></div><ul className="task-native-list">{files.map(file => <TaskRow key={file.id} file={file} controller={c} en={en} workflow={workflow} dueLabel={file.entity.due ? display.date(file.entity.due) : undefined} attention={adornment(file)} />)}</ul></div></TooltipProvider>;
   }
-  if (personal && c.prefs.layout === 'calendar') return <div className="task-collection-content">{notice}<TaskAssignmentPanel controller={c} files={collection.files} en={en} />{render(collection.files)}</div>;
+  if (personal && c.prefs.layout === 'calendar') return <div className="task-collection-content">{notice}{render(collection.files)}</div>;
   // The graph owns its own entity navigation and node inspector.
   if (c.prefs.layout === 'graph') return <div className="task-collection-content task-collection-graph">{notice}<PMView {...c.viewProps} graphQuery={graphQuery} files={collection.files} graphScopeTarget={graphScopeTarget} graphToggleTarget={graphToggleTarget} /></div>;
-  return <div className={`task-collection-content${timeline ? ' task-timeline-content' : ''}${board ? ' task-collection-board' : ''}`}>{notice}
-    {!board && <TaskAssignmentPanel controller={c} files={collection.files} en={en} />}
+  const boardEmptyNotice = board && !collection.files.length
+    ? <p className="task-scope-notice" role="status">{(c.viewProps.unfilteredFiles?.length ?? 0) > 0 ? (en ? 'No tasks match the current filters. Clear them to see the hidden tasks.' : '当前筛选没有匹配任务；清除筛选后可查看被隐藏的任务。') : scope === 'mine' ? (en ? 'No tasks assigned to you. Add one from a lane or use New task.' : '还没有分派给你的任务；可在任意列中新建，或使用“新建任务”。') : (en ? 'No tasks in this scope. Add one from a lane or use New task.' : '此范围暂无任务；可在任意列中新建任务，或使用“新建任务”。')}</p>
+    : null;
+  return <div className={`task-collection-content${timeline ? ' task-timeline-content' : ''}${board ? ' task-collection-board' : ''}`}>{notice}{boardEmptyNotice}
     {grouped.map(group => {
       const heading = group.label
         ? `${taskStateLabel({ id: group.id, label: group.label }, en)}${group.category === 'canceled' ? (en ? ' (not completed)' : '（不计入完成）') : ''}`

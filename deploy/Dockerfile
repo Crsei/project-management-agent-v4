@@ -14,6 +14,7 @@ RUN node -e "const fs=require('node:fs');if(['.env','.env.agent','.local','.git'
     && node scripts/doctor.mjs \
     && pnpm install --frozen-lockfile \
     && PM_ENABLE_LAB=false pnpm build:v4 \
+    && pnpm --filter @pm/agent-web build \
     && node --input-type=module -e "import {collectNotices} from './apps/desktop/scripts/license-notices.mjs'; await collectNotices(['/app/apps/web'],'/app/apps/web/dist/licenses/dependencies')"
 RUN node packages/skill-resources/stage.mjs /app /bundled-pm-resources
 
@@ -58,6 +59,7 @@ CMD ["node", "apps/server/agent/dist/index.mjs"]
 FROM ${CADDY_IMAGE} AS web
 RUN setcap -r /usr/bin/caddy
 COPY --from=build /app/apps/web/dist /srv/pm
+COPY --from=build /app/apps/agent-web/dist /srv/agent
 COPY --from=build /app/vendor/cc-switch/LICENSE /srv/pm/licenses/cc-switch-MIT.txt
 COPY --from=build /app/vendor/cc-switch/LICENSING.md /srv/pm/licenses/cc-switch-LICENSING.md
 COPY deploy/Caddyfile /etc/caddy/Caddyfile

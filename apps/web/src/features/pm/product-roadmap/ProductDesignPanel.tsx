@@ -9,6 +9,7 @@ import type { RoadmapPlan } from '../../../../../../packages/contracts/src/produ
 import { AgentRoadmapPlanner } from './AgentRoadmapPlanner';
 import { candidateAssets, createDesignZip, type DesignCandidate } from './design-candidate';
 import { designText, previewDocument } from './design-preview';
+import { pmApiUrl } from '@/lib/api-base';
 
 const recoverySchema=z.object({commandId:z.uuid(),phase:z.enum(['stage','register']),name:z.string(),uploadId:z.uuid().optional(),title:z.string().max(200).optional(),notes:z.string().max(6000).optional()});
 export function DesignPreview({assets}:{assets:DesignBundle['assets']}){
@@ -28,7 +29,7 @@ export function ProductDesignPanel({plan,revision,storageKey,workspaceId,project
   const blocked=disabled||busy||command.pending||!!command.unknownCommand;const uploadBlocked=blocked||recoveryBroken||!workspace?.capabilities.includes('delivery.write')||!capabilities?.business.enabled;
   async function load(id:string){
     const serial=++sequence.current;setError('');
-    const response=await fetch(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/product-roadmap/design/${id}`,{credentials:'same-origin',signal:AbortSignal.timeout(20000)});
+    const response=await fetch(pmApiUrl(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/product-roadmap/design/${id}`),{credentials:'same-origin',signal:AbortSignal.timeout(20000)});
     const value=await response.json();if(!response.ok)throw new Error(value.error?.message??'设计暂不可访问。');const next=designBundleSchema.parse(value);
     if(!alive.current||sequence.current!==serial)return;
     if(plan.design?.versionId===id&&plan.design.sha256!==next.sha256)throw new Error('已采用设计的内容校验不一致。');
@@ -75,7 +76,7 @@ export function ProductDesignPanel({plan,revision,storageKey,workspaceId,project
     {candidate&&<><DesignPreview assets={candidateAssets(candidate)} /><button disabled={uploadBlocked||!!recovery||!!staged} onClick={()=>void upload(new File([createDesignZip(candidate)],'product-design.zip',{type:'application/zip'}),{title:candidate.title,notes:candidate.notes})}>保存设计包并预览采用</button><p>系统直接打包，无需下载后重新上传；该步骤只保存设计文件。</p></>}
     {bundle&&<><DesignPreview assets={bundle.assets}/>{bundle.unsupported.length>0&&<p>未预览的文件（不会执行）：{bundle.unsupported.join('、')}</p>}<label>设计名称<input maxLength={200} value={title} disabled={disabled} onChange={e=>setTitle(e.target.value)}/></label><label>体验说明（可选）<textarea rows={3} maxLength={6000} value={notes} disabled={disabled} placeholder="补充整体氛围、页面关系和关键交互；技术要求不放在这里。" onChange={e=>setNotes(e.target.value)}/></label>
       {!disabled&&<button className="primary" disabled={blocked||!title.trim()} onClick={()=>{onChange({...plan,design:{versionId:bundle.versionId,sha256:bundle.sha256,title:title.trim(),notes}});setStatus('已采用到本机画布草稿，请保存画布。运行时冻结版本，不会随其他上传变化。');}}>采用到画布草稿</button>}
-      <a href={`/api/v1/workspaces/${workspaceId}/artifact-versions/${bundle.versionId}/content`} download>下载原始设计资料</a>
+      <a href={pmApiUrl(`/api/v1/workspaces/${workspaceId}/artifact-versions/${bundle.versionId}/content`)} download>下载原始设计资料</a>
     </>}
     {plan.design&&!disabled&&<button disabled={blocked} onClick={()=>{const next={...plan};delete next.design;onChange(next);setBundle(null);setStatus('已从草稿取消采用；未删除项目文件或历史版本。');}}>取消采用当前设计</button>}
     {status&&<p role="status">{status}</p>}{error&&<p role="alert" className="roadmap-error">{error}</p>}

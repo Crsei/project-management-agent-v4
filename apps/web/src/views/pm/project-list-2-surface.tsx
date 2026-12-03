@@ -2,6 +2,7 @@ import { CalendarDays, PanelsTopLeft } from "lucide-react"
 import { Avatar } from "@/components/ui/avatar"
 import { Meter } from "@/components/ui/progress"
 import type { ProjectCollectionRecord, ProjectCollectionViewProps } from "./project-collection-contracts"
+import { PROJECT_CARD_PEOPLE_VISIBLE } from "./project-card-visibility"
 import styles from "./project-list-2.module.css"
 
 type ProjectBrowseCardProps = {
@@ -47,11 +48,11 @@ export function ProjectBrowseCard({ project, locale, selected, onSelect, readMod
     <p className={styles.description} title={project.description ?? undefined}>{project.description ?? "—"}</p>
     <div className={styles.meta}>
       <span className={styles.date}><CalendarDays aria-hidden="true" /><span>{date}</span></span>
-      {project.peopleContent ?? <span className={styles.team} aria-label={en ? `${project.teamSize ?? "—"} participants` : `${project.teamSize ?? "—"} 位参与人`}>
+      {PROJECT_CARD_PEOPLE_VISIBLE && (project.peopleContent ?? <span className={styles.team} aria-label={en ? `${project.teamSize ?? "—"} participants` : `${project.teamSize ?? "—"} 位参与人`}>
         {visibleMembers.map((member) => <span className={styles.avatar} key={member.id}><Avatar name={member.name} src={member.avatarUrl ?? undefined} size={24} /></span>)}
         {extraMembers > 0 && <span className={`${styles.avatar} ${styles.extraMembers}`}>+{extraMembers}</span>}
         {members.length === 0 && <span>{project.teamSize === null ? "—" : en ? `${project.teamSize} members` : `${project.teamSize} 人`}</span>}
-      </span>}
+      </span>)}
     </div>
     <div className={styles.progress}>
       <div className={styles.healthSummary}>

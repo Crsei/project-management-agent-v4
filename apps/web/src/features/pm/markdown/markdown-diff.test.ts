@@ -158,3 +158,22 @@ test('size, block, depth, math, diagram and token complexity bounds select expli
   assert.deepEqual(buildMarkdownDiff('', repeatedFootnote), { kind: 'fallback', reason: 'structure' });
   assert.deepEqual(buildMarkdownDiff('a'.repeat(markdownDiffLimits.inlineTokens + 1), 'b'.repeat(markdownDiffLimits.inlineTokens + 1)), { kind: 'fallback', reason: 'complexity' });
 });
+
+test('a soft line inserted into a paragraph keeps the merged tail out of the removed side', () => {
+  const before = '拖拽时高亮目标列并显示插入位置。\n\n子任务展示：父项为 [[TASK-003]]。';
+  const after = '拖拽时高亮目标列并显示插入位置。\n我测试一下能否正常使用\n子任务展示：父项为 [[TASK-003]]';
+  const model = compare(before, after);
+  const changed = model.changes.filter(change => change.kind !== 'equal');
+  assert.equal(changed.filter(change => !change.absorbed).length, 1);
+  const merged = changed.find(change => change.kind === 'changed')!;
+  assert.match(merged.after!.source, /^拖拽时[\s\S]*我测试一下能否正常使用[\s\S]*子任务展示/);
+  assert.ok(changed.some(change => change.kind === 'removed' && change.absorbed));
+  for (const change of changed.filter(change => change.absorbed)) assert.equal(change.kind, 'removed');
+});
+
+test('a real paragraph deletion is never marked absorbed', () => {
+  const model = compare('保留\n\n删除这一段', '保留');
+  const removed = model.changes.filter(change => change.kind === 'removed' && change.before?.text.trim());
+  assert.equal(removed.length, 1);
+  assert.equal(removed[0]!.absorbed, undefined);
+});

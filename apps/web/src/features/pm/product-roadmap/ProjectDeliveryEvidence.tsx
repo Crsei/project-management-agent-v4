@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { workspaceClient } from '@agent/src/network';
+import { workspaceClient } from '@/lib/agent-client';
 import type { RoadmapDeliveryRead, RoadmapDeliveryScope } from '../../../../../../packages/contracts/src/product-roadmap';
 import { AppPreviewPanel } from '../workflows/AppPreviewPanel';
 import '../workflows/task-workflows.css';

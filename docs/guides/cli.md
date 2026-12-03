@@ -169,10 +169,10 @@ pnpm run pm agent logout
 
 | 范围 | `pnpm run pm agent ...` | 关键边界 |
 | --- | --- | --- |
-| 目录／会话 | `folder` list/directories/register/rename/close/reopen；`session` list/read/create/update/rename/archive/restore/delete、侧栏动作、history/execution/actions | 注册服务端绝对目录；settings、sidebar 与 lifecycle revision 分开；归档／恢复／删除携带当前生命周期 CAS，删除须明确确认、原操作 ID 及精确 generation，保留业务／未决证据；关闭文件夹不删除代码 |
+| 目录／会话 | `folder` list/directories/register/rename/close/reopen；`session` list/read/create/update/classify/rename/archive/restore/delete、侧栏动作、history/execution/actions | 注册服务端绝对目录；settings、sidebar 与 lifecycle revision 分开；归档／恢复／删除携带当前生命周期 CAS，删除须明确确认、原操作 ID 及精确 generation，保留业务／未决证据；关闭文件夹不删除代码；`classify` 只写创建者／等谁确认／阶段／标签／话题等显示元数据，不授予 PM 权限或确认完成 |
 | 消息／上下文 | `message` list/save/context/resolve-references/send、queue/stash 操作、fork/native-fork/rewind | 使用原消息／generation／幂等身份和保存的 threadSettingsRevision；未知发送不重放；引用范围仍由 PM 校验 |
 | 生成／审批 | `generation` list/status/lifecycle/output/command-output/stream/stop/continue/steer/respond；`approval` | `lifecycle` 精确选择原 generation，仅返回身份／状态／时间；list/status 保留显式内容检查与当前 PM 授权。停止核对同一轻量生命周期及原输入身份，不回退到最新 generation；输出跟随断线／SIGINT 只离开订阅 |
-| Provider／模型 | `provider`、`models`、`settings chat-defaults` | 实例 CRUD、驱动能力、认证 flow、维护／profile、模型与偏好使用原生 API；`--consent native-probe` 明确接受状态探测，ACP npx/uvx 探测可能准备／下载包 |
+| Provider／模型 | `provider`、`models`、`settings chat-defaults get` | 实例 CRUD、驱动能力、认证 flow、维护／profile、模型与偏好使用原生 API；`settings chat-defaults get` 只读返回新会话将复制的最近一次有效选择，不提供写入默认值；`--consent native-probe` 明确接受状态探测，ACP npx/uvx 探测可能准备／下载包 |
 | Usage／诊断 | `usage`、`diagnostics`、`quota` | 费用估算不是订阅账单；未知额度不猜测；reset credit／quota recovery 需单独确认，启用恢复可能继续原 generation；报告显式写私有文件 |
 | 扩展 | `extensions`、`mcp`、`skills`、`apps`、`grants` | 明确 context／绑定；安装不等于原生加载／调用；Apps 需要产生它的现行 live capability；授权列表／撤销只需 PM 身份，不用 Agent cookie 冒充 |
 | 文件／Git | `files` list/read/search/media；`git` status/diff | 绑定实际 Session，拒绝路径逃逸；Git 投影不执行 clean/process filter，读取目标实际选中可执行过滤器时拒绝，未使用的全局过滤器不阻止普通读取；不是通用 Git 写入口 |
@@ -186,6 +186,7 @@ pnpm run pm agent logout
 ```sh
 pnpm run pm agent session read "$SESSION_ID"
 pnpm run pm agent session execution "$SESSION_ID"
+pnpm run pm agent session classify "$SESSION_ID" --revision "$REVISION" --creator 'Alice' --waiting-for 'Reviewer' --stage verification --tags 'run-board,filter' --topics 'session-classification'
 pnpm run pm agent message list "$SESSION_ID" --limit 20
 pnpm run pm agent generation lifecycle "$SESSION_ID" --generation "$GENERATION_ID"
 pnpm run pm agent generation output "$GENERATION_ID"
@@ -195,6 +196,8 @@ pnpm run pm agent diagnostics storage
 pnpm run pm agent extensions targets
 pnpm run pm agent grants list
 ```
+
+`session classify` 使用当前 Session revision 做 CAS，可追加或替换创建者、等谁确认、阶段、标签和话题；`--clear` 接受逗号分隔的 `creator,waiting-for,stage,tags,topics` 或 `all`。这些字段只用于运行面板显示和组合筛选，不是 PM 权限、审批、任务状态或完成确认；Agent 完成一轮回答后可由操作者或 Agent 显式调用该命令补充分类。
 
 会访问 PM 上下文的消息／历史／输出命令须显式 `--pm-context true`；扩展／Apps 使用自己的 `--pm-session true`。普通 Agent-only 操作不会自动读取 PM 凭据。Delivery／Workflow／Preview 需要 Agent 服务访问及当前 PM 登录，地址使用同一公共 origin 的 PM 与 `/agent`，或明确的 literal loopback 配对；本机免 Agent 登录不授予 PM 权限，也不向任意第三方 Agent 转发 PM 身份。
 发送结果不明时使用原 Session／submission ID 查询受理事实，不能换键或凭空列表重发。accepted 指向实际 generation；not_accepted 须有当前 Store／恢复 epoch 的明确拒绝证据；缺少完整原始映射仍为 unknown。Session 删除是可见生命周期操作，不是物理抹除全部字节或撤销 PM／文件副作用。

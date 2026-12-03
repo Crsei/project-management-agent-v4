@@ -4,7 +4,6 @@ import { connectAgent, type AgentConnection } from './agent-connection.ts';
 import { CliRequestError, nonempty, objectInput, parseOptions, type CliFamily, type CliRuntime } from './runtime.ts';
 import { readPrivateFile, writePrivateFile } from './private-files.ts';
 import type { ProviderAuthState, ProviderDriverDefinition, ProviderInstance, ProvidersResponse } from '../agent-contracts/src/provider.ts';
-import { chatDefaultsUpdateSchema } from '../agent-contracts/src/settings.ts';
 import { providerConsumeResetCreditInputSchema, usageLimitSourceInputSchema, usageSettingsUpdateSchema, usageSummaryInputSchema } from '../agent-contracts/src/usage.ts';
 
 const HELP = `Agent Provider commands (local unprotected access or configured Agent login):
@@ -33,7 +32,6 @@ const HELP = `Agent Provider commands (local unprotected access or configured Ag
   agent models options ID --model MODEL --consent native-probe
   agent models set ID --file PRIVATE.json --consent native-probe
   agent settings chat-defaults get --consent native-probe
-  agent settings chat-defaults set --file PRIVATE.json [--consent native-probe]
   agent usage summary|refresh --file PRIVATE.json
   agent usage settings|prices get
   agent usage settings|prices set --file PRIVATE.json
@@ -362,12 +360,6 @@ async function settingsPlan(args: string[]): Promise<Plan> {
   if (action === 'get') {
     const options = parseOptions(rest, ['consent']); consent(options, 'native-probe');
     return { route: '/api/settings/chat-defaults' };
-  }
-  if (action === 'set') {
-    const options = parseOptions(rest, ['file', 'consent']);
-    const body = parse(chatDefaultsUpdateSchema, await privateObject(options.file));
-    if (body.selection !== null) consent(options, 'native-probe');
-    return bodyPlan('/api/settings/chat-defaults', 'PUT', body);
   }
   return usage('settings chat-defaults');
 }

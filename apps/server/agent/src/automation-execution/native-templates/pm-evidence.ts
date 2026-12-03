@@ -45,7 +45,7 @@ export function collectPmAgentEvidence(request: StudioExecutionRequest): PmAutom
   const evidence: PmAutomationAgentEvidence = { sources: [], sessions: [], executions: [], pullRequests: [], coverage: [] };
   const gaps = new Set<string>();
   let bytes = 0, observedSessions = 0, observedExecutions = 0;
-  const source = (kind: PmAutomationSourceRef['kind'], id: string, revision: string, label: string, at: string | null, threadId: string): PmAutomationSourceRef => ({ refId: `agent:${kind}:${hash([request.workspaceId, request.projectId, id, revision]).slice(0, 32)}`, kind, id, revision, actorId: request.actorId, workspaceId: request.workspaceId, projectId: request.projectId, label: label.slice(0, 1000), url: `/agent/workspace?threadId=${encodeURIComponent(threadId)}`, updatedAt: at });
+  const source = (kind: PmAutomationSourceRef['kind'], id: string, revision: string, label: string, at: string | null, threadId: string): PmAutomationSourceRef => ({ refId: `agent:${kind}:${hash([request.workspaceId, request.projectId, id, revision]).slice(0, 32)}`, kind, id, revision, actorId: request.actorId, workspaceId: request.workspaceId, projectId: request.projectId, label: label.slice(0, 1000), url: `/agent/workspace?thread=${encodeURIComponent(threadId)}`, updatedAt: at });
   const clip = (text: string, limit: number) => { if (text.length <= limit) return text; gaps.add('Bounded Agent text was truncated; full original remains in Agent Chat.'); return text.slice(0, limit); };
   for (const thread of listThreads()) {
     if (thread.custom?.automationExecutionId) continue;

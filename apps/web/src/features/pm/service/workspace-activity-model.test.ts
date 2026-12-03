@@ -42,6 +42,23 @@ test('ordinary readers retain metadata, never actors or inferred status/diffs', 
   assert.equal(entries[0]!.href, `/pm/${workspaceId}/projects/PRJ-001/entities/TASK-001`);
 });
 
+test('personal dashboard and membership records are not workspace activity', () => {
+  const entries = workspaceActivityEntries(input({ canReadAudit: false, events: [
+    event({ eventId: 'heartbeat', projectId: null, aggregateId: '48eb15b1-07e2-4747-984f-92dd0ded7062', aggregateKind: 'presence_heartbeat', eventType: 'PresenceHeartbeatRecorded' }),
+    event({ eventId: 'favorite', aggregateId: '48eb15b1-07e2-4747-984f-92dd0ded7062', aggregateKind: 'project_favorite', eventType: 'SetProjectFavorite' }),
+    event({ eventId: 'member', projectId: null, aggregateId: '48eb15b1-07e2-4747-984f-92dd0ded7062', aggregateKind: 'workspace_member', eventType: 'WorkspaceMemberSet' }),
+    event({ eventId: 'task' }),
+  ] }));
+  assert.deepEqual(entries.map(entry => entry.id), ['changes:task']);
+});
+
+test('record UUIDs never become activity target titles', () => {
+  const favorite = audit({ id: '12', action: 'SetProjectFavorite', targetKind: 'project_favorite', targetId: '48eb15b1-07e2-4747-984f-92dd0ded7062', changes: [] });
+  const entries = workspaceActivityEntries(input({ audits: [favorite], auditedProjectIds: ['PRJ-001'] }));
+  assert.equal(entries[0]!.targetTitle, '');
+  assert.equal(entries[0]!.href, null);
+});
+
 test('explicit lifecycle metadata is a status fact without invented actors or transition values', () => {
   const entries = workspaceActivityEntries(input({ canReadAudit: false, events: [
     event({ eventId: 'started', eventType: 'WorkItemStarted' }),

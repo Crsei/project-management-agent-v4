@@ -3,10 +3,11 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { ProviderRuntimeError } from "./providers/runtime.ts";
 import { resolveProviderModelOptions } from "./providers/catalog.ts";
-import { ChatDefaultsError } from "./settings/chat-defaults.ts";
 import {
   chatBodySchema,
   createThreadSchema,
+  readSessionClassification,
+  sessionClassificationUpdateSchema,
   storedMessageSchema,
   threadPatchSchema,
   threadSidebarActionSchema,
@@ -52,6 +53,8 @@ import {
   type ThreadMetadata,
 } from "./durable/threads.ts";
 import { getThreadSidebar, updateThreadSidebar } from "./durable/thread-sidebar.ts";
+import { listProviderBindings, publicProviderBindingSummary, removeThreadProviderBindings, type ProviderBinding } from "./durable/provider-bindings.ts";
+import { getChatContextHandoff, publicChatContextHandoffSummary } from "./durable/context-handoffs.ts";
 import { generateThreadTitle } from "./durable/thread-title.ts";
 import { readRecord, transaction } from "./durable/store.ts";
 import { resolveAgentExecution } from "./durable/agent-execution.ts";
@@ -85,9 +88,17 @@ export const publicThread = (thread: ThreadMetadata) => ({
   lifecycleRevision: thread.lifecycleRevision ?? 0,
   deletionState: thread.deletionState,
   settings: thread.settings,
-  defaultsRevision: thread.defaultsRevision,
   sidebar: getThreadSidebar(thread),
 });
+function publicContextHandoff(generationId: string) {
+  try {
+    const record = getChatContextHandoff(generationId);
+    return record ? publicChatContextHandoffSummary(record) : undefined;
+  } catch {
+    // One malformed evidence row must not break the Session history projection.
+    return undefined;
+  }
+}
 export const publicChatGeneration = (generation: ChatGeneration) => ({
   id: generation.id,
   threadId: generation.threadId,
@@ -108,15 +119,25 @@ export const publicChatGeneration = (generation: ChatGeneration) => ({
   continuationOf: generation.continuationOf,
   continuationId: generation.continuationId,
   handoff: generation.handoff,
+  contextHandoff: publicContextHandoff(generation.id),
   pmReferences: generation.pmReferences,
 });
 
-export async function publicAuthorizedThread(thread: ThreadMetadata, headers: Headers) {
-  const result = publicThread(thread);
+export async function publicAuthorizedThread(
+  thread: ThreadMetadata,
+  headers: Headers,
+  bindings?: ProviderBinding[],
+) {
+  const result = {
+    ...publicThread(thread),
+    providerBindings: (bindings ?? listProviderBindings(thread.remoteId)).map(publicProviderBindingSummary),
+  };
   // Only legacy titles/custom summaries need PM dependency proof. Building the
   // full projector for every untitled Session made the list reauthorize and refetch
-  // every tool result before the sidebar could open.
-  if (thread.title === undefined && thread.custom === undefined) return result;
+  // every tool result before the sidebar could open. pmClassification is local
+  // display metadata and carries no PM dependency proof.
+  const hasLegacyCustom = !!thread.custom && Object.keys(thread.custom).some(key => key !== "pmClassification");
+  if (thread.title === undefined && !hasLegacyCustom) return result;
   const projector = await createPmVisibilityProjector(thread.remoteId, headers, { payloads: false });
   // Legacy Session titles/custom summaries have no item-level dependency proof.
   return projector.nativeContextContaminated ? { ...result, title: "会话", custom: undefined } : result;
@@ -154,8 +175,6 @@ function authorizedStream<T>(threadId: string, headers: Headers, stream: Readabl
   }));
 }
 chatRoutes.onError((error, c) => {
-  if (error instanceof ChatDefaultsError)
-    return c.json({ error: error.message, code: error.code }, error.status);
   if (error instanceof DurableError)
     return c.json({ error: error.message, code: error.code }, error.status);
   if (error instanceof ThreadConflictError)
@@ -170,16 +189,25 @@ chatRoutes.onError((error, c) => {
   console.error("Chat request failed:", error instanceof Error ? error.name : "unknown");
   return c.json({ error: "无法保存或读取会话，请检查服务端存储。", code: "chat_error" }, 500);
 });
-chatRoutes.get("/chat/threads", async (c) => c.json({
-  threads: await Promise.all(listThreads().map(thread => publicAuthorizedThread(thread, c.req.raw.headers))),
-}));
+chatRoutes.get("/chat/threads", async (c) => {
+  const byThread = new Map<string, ProviderBinding[]>();
+  for (const binding of listProviderBindings()) {
+    const current = byThread.get(binding.threadId);
+    if (current) current.push(binding);
+    else byThread.set(binding.threadId, [binding]);
+  }
+  return c.json({
+    threads: await Promise.all(listThreads().map(thread =>
+      publicAuthorizedThread(thread, c.req.raw.headers, byThread.get(thread.remoteId) ?? []))),
+  });
+});
 chatRoutes.post("/chat/threads", async (c) => {
   const { id, executionSelection } = createThreadSchema.parse(await c.req.json());
   if (!validThreadId(id)) return c.json({ error: "无效的会话 ID。", code: "invalid_request" }, 400);
   const original = readRecord<ThreadMetadata>("chat:threads", id);
   if (original?.deleted || original?.sessionCutover) throw new ThreadConflictError("Deleted Session IDs cannot be reused.", "thread_deleted");
   const execution = await resolveAgentExecution(executionSelection, id, c.req.raw.signal);
-  ensureThread(id, undefined, executionSelection, execution.environment);
+  ensureThread(id, undefined, executionSelection, execution.environment, { pmClassification: { creator: "Local operator" } });
   const thread = getThread(id);
   if (!thread) return c.json({ error: "会话已删除。", code: "thread_deleted" }, 409);
   updateThread(id, {});
@@ -258,6 +286,7 @@ chatRoutes.post("/chat/threads/:id/native-session/restart", async c => {
       throw new ThreadConflictError("会话已更改，请重新载入。");
     assertIdle();
     setThreadNativeSession(id, undefined);
+    removeThreadProviderBindings(id);
     return getThread(id)!;
   });
   return c.json({ thread: await publicAuthorizedThread(current, c.req.raw.headers) });
@@ -322,6 +351,29 @@ chatRoutes.put("/chat/threads/:id", async (c) => {
       throw new DurableError(409, "chat_busy", "会话仍在运行，请先停止生成。");
   }
   return c.json({ thread: await publicAuthorizedThread(updateThread(id, patch), c.req.raw.headers) });
+});
+chatRoutes.put("/chat/threads/:id/classification", async (c) => {
+  const id = c.req.param("id");
+  const update = sessionClassificationUpdateSchema.parse(await c.req.json());
+  const current = getThread(id);
+  if (!current) throw new DurableError(404, "not_found", "找不到会话。");
+  if (current.revision !== update.revision) throw new ThreadConflictError("会话分类已更改，请重新载入。", "classification_conflict");
+  const next = { ...readSessionClassification(current.custom) };
+  for (const key of ["creator", "waitingFor", "stage"] as const) {
+    const value = update[key];
+    if (value === null) delete next[key];
+    else if (value !== undefined) next[key] = value;
+  }
+  for (const key of ["tags", "topics"] as const) {
+    const value = update[key];
+    if (value === null || value?.length === 0) delete next[key];
+    else if (value !== undefined) next[key] = [...new Set(value)];
+  }
+  const custom = { ...current.custom };
+  if (Object.keys(next).length) custom.pmClassification = next;
+  else delete custom.pmClassification;
+  const thread = updateThread(id, { custom, revision: update.revision });
+  return c.json({ thread: await publicAuthorizedThread(thread, c.req.raw.headers) });
 });
 chatRoutes.post("/chat/threads/:id/sidebar", async (c) => {
   const id = c.req.param("id");

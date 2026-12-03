@@ -59,7 +59,7 @@ try {
 }
 try {
   await writeFile(path.join(root, '.env.agent'), [
-    'HOST=127.0.0.1', 'AGENT_WORKSPACE_API_PORT=4325', 'AGENT_WEB_PORT=4326',
+    'HOST=127.0.0.1', 'AGENT_WORKSPACE_API_PORT=4325', 'AGENT_WEB_PORT=4326', 'AGENT_CHAT_WEB_PORT=4327',
     'PM_API_URL=http://127.0.0.1:4194', 'AGENT_WORKSPACE_API_ONLY=1',
     `AGENT_WORKSPACE_DATA_DIR=${path.join(root, '.local', 'agent-data')}`,
     `AGENT_WORKSPACE_PROJECT_ROOT=${projects}`,

@@ -17,6 +17,7 @@ import { useI18n } from "@/lib/i18n-provider"
 import { DashboardView } from "@/views/pm/dashboard"
 import { DashboardNavigation } from "@/views/pm/dashboard-navigation"
 import d2 from "@/views/pm/dashboard-2.module.css"
+import { PROJECT_CARD_PEOPLE_VISIBLE } from "@/views/pm/project-card-visibility"
 import { QueryNotice, string, type QueryState } from "./pm-ui"
 import type { ServiceDashboardProps } from "./service-dashboard-contract"
 import { NotesPanel } from "./dashboard-personal"
@@ -246,7 +247,7 @@ export function ServiceDashboard2({ surface, projects, issues, milestones, membe
           return <article key={project.id} className={d2.projectCard} data-project-card={project.id}>
             <header className={d2.projectHeader}><span title={project.id}><Zap size={16} aria-hidden="true" />{shortId(project.id)}</span><Button variant="outline" size="sm" aria-label={`${text("查看项目详情", "See project details")}: ${string(project.data.name)}`} onClick={() => surface.actions.openProject(project.id)}>{text("查看详情", "See details")}</Button></header>
             <div className={d2.projectName}><p className={d2.caption}>{text("项目名称", "Project Name")}</p><div className={d2.projectTitle}><h3 title={string(project.data.name)}>{string(project.data.name) || text("未提供名称", "Name not provided")}</h3><Badge shape="pill" size="sm">{statusLabel(string(project.data.status))}</Badge></div></div>
-            <div className={d2.projectPeople}><div><p className={d2.caption}>{text("项目负责人", "Project owner")}</p><HumanIdentity userId={ownerId} projectId={project.id} /></div><div><p className={d2.caption}>{text("显式参与人", "Explicit participants")}</p><ProjectPeopleSummary projectId={project.id} /></div></div>
+            <div className={d2.projectPeople}><div><p className={d2.caption}>{text("项目负责人", "Project owner")}</p><HumanIdentity userId={ownerId} projectId={project.id} /></div>{PROJECT_CARD_PEOPLE_VISIBLE && <div><p className={d2.caption}>{text("显式参与人", "Explicit participants")}</p><ProjectPeopleSummary projectId={project.id} /></div>}</div>
             <div><p className={d2.caption}>{text("任务受派人", "Issue assignees")}</p><div className={d2.teamAvatars}>{assigneeIds?.slice(0, 4).map(id => <HumanIdentity key={id} userId={id} projectId={project.id} showName={false} />)}<span className={d2.caption}>{assigneeIds ? text(`${assigneeIds.length} 位任务受派人`, `${assigneeIds.length} issue assignees`) : text("任务快照不可用", "Issue snapshot unavailable")}</span></div></div>
             <footer className={d2.projectTimeline}><div><p className={d2.caption}>{text("截止日期", "Timeline · due date")}</p><span><CalendarDays size={16} aria-hidden="true" />{due ? <time dateTime={due}>{longDate.format(new Date(`${due}T12:00:00Z`))}</time> : text("项目日期未提供", "Project date not provided")}</span></div></footer>
           </article>

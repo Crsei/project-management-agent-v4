@@ -1,5 +1,5 @@
 import { useId, useMemo, useRef, useState } from 'react';
-import { Bookmark, Download, FileText, GitBranch, Plus, Search, X } from 'lucide-react';
+import { Bookmark, Download, FileText, GitBranch, ListTodo, Lock, Plus, Search, X } from 'lucide-react';
 import { statusCategory, workflowFor } from '@pm-schema';
 import { createReferenceResolver } from '@pm-schema/relations';
 import type { Entity as BusinessEntity } from '@contracts';
@@ -7,6 +7,8 @@ import { StatusIcon } from '@pm-views';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useDisplayDateTime } from '@/features/workspace/preference-format';
 import { DeliveryWorkflow } from '../service/pm-delivery';
+import { actionLabels } from '../service/activity-action-labels';
+import activityStyles from '../service/project-activity.module.css';
 import { TaskComments } from '../service/TaskComments';
 import { downloadProjectAttachment } from '../service/service-project-detail-panels';
 import { usePersonalDashboard, usePmEntities, usePmEntity, usePmService, useProjectAudit } from '../service/pm-service';
@@ -227,10 +229,25 @@ function TaskAudit({ taskId, projectId, en }: { taskId: string; projectId: strin
   const query = useProjectAudit(projectId);
   const display = useDisplayDateTime();
   const entries = query.data?.pages.flatMap(page => page.entries).filter(entry => entry.targetKind === 'work_item' && entry.targetId === taskId) ?? [];
+  const actionLabel = (action: string) => { const labels = actionLabels[action]; return labels ? (en ? labels[1] : labels[0]) : action; };
   return <div className="td-task-audit">
     <ReadNotice query={query} en={en} label={en ? 'task business audit' : '任务业务审计'} />
     {query.data && entries.length === 0 && <p className="issue-empty">{en ? 'No activity yet' : '暂无活动记录'}</p>}
-    {entries.length > 0 && <ol className="td-audit-list">{entries.map(entry => <li key={entry.id}><div className="td-audit-line"><strong>{entry.action}</strong><time dateTime={entry.occurredAt}>{display.dateTime(entry.occurredAt)}</time></div><p className="td-related-note">{en ? 'Actor' : '操作者'}: <HumanIdentity userId={entry.actorId} projectId={projectId} size={20} /> · {entry.source === 'core_http' ? en ? 'Native core API' : '原生核心 API' : en ? 'PM command' : 'PM 命令'}</p><details><summary>{en ? 'Recorded change details' : '已记录的变更详情'}</summary><p>{en ? 'Version' : '版本'}: <code>{entry.beforeVersion ?? '∅'}</code> → <code>{entry.afterVersion ?? '∅'}</code></p>{entry.changes.length > 0 ? <dl>{entry.changes.map(change => <div key={change.field}><dt>{change.field}</dt><dd>{change.before === null ? '∅' : String(change.before)} → {change.after === null ? '∅' : String(change.after)}</dd></div>)}</dl> : <p className="td-related-note">{en ? 'No public allowlisted field diff was recorded. Content is not included.' : '此次没有可公开的白名单字段差异，内容未记录。'}</p>}<p>{entry.source === 'core_http' ? en ? 'Native request' : '原生请求' : en ? 'PM command' : 'PM 命令'}: <code>{entry.commandId}</code></p></details></li>)}</ol>}
-    <div className="td-audit-actions"><button type="button" className="td-related-button" disabled={query.isFetching} onClick={() => { void query.refetch(); }}>{en ? 'Refresh activity' : '刷新活动'}</button>{query.hasNextPage && <button type="button" className="td-related-button" disabled={query.isFetching} onClick={() => { void query.fetchNextPage(); }}>{query.isFetchingNextPage ? en ? 'Loading earlier project audit…' : '正在读取较早项目审计…' : en ? 'Load earlier project audit' : '加载较早项目审计'}</button>}</div>
+    {entries.length > 0 && <div className="td-task-audit-list" role="list" aria-label={en ? 'Task activity' : '任务活动'}>
+      {entries.map(entry => <div key={entry.id} role="listitem">
+        <div className={activityStyles.rowStatic}>
+          <span className={activityStyles.rowGlyph} aria-hidden="true"><ListTodo size={16} /></span>
+          <span className={activityStyles.rowMain}>
+            <span className={activityStyles.rowTop}>
+              <span className={activityStyles.subject}>{actionLabel(entry.action)}{entry.private && <span className={activityStyles.private} title={en ? 'Private to original actor' : '仅本人可见'}><Lock size={11} aria-hidden="true" /></span>}</span>
+              <time className={activityStyles.time} dateTime={entry.occurredAt}>{display.date(entry.occurredAt)}</time>
+            </span>
+            <span className={activityStyles.preview}><span className={activityStyles.previewText}>{entry.targetKind} · {entry.targetId}</span></span>
+          </span>
+        </div>
+        {entry.actorId && <div className="td-task-audit-actor"><HumanIdentity userId={entry.actorId} projectId={projectId} size={20} /></div>}
+      </div>)}
+    </div>}
+    <div className="td-audit-actions"><button type="button" className="td-related-button" disabled={query.isFetching} onClick={() => { void query.refetch(); }}>{en ? 'Refresh activity' : '刷新活动'}</button>{query.hasNextPage && <button type="button" className="td-related-button" disabled={query.isFetching} onClick={() => { void query.fetchNextPage(); }}>{query.isFetchingNextPage ? en ? 'Loading earlier activity…' : '正在读取更早活动…' : en ? 'Load earlier activity' : '加载更早活动'}</button>}</div>
   </div>;
 }

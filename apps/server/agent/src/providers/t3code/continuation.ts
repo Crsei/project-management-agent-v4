@@ -18,7 +18,7 @@ import type { NativeSessionRef, ProviderDriver } from "@agent-workspace/contract
 import type { ProviderDriverContext } from "../driver-adapter.ts";
 import type { ProviderAdapterV2SessionRuntime, ProviderAdapterV2ThreadSnapshot, ProviderAdapterV2TurnInput, ProviderAdapterV2EnsureThreadInput } from "@t3tools/provider-core/server/ProviderAdapter";
 import { ProviderNativeHistoryBoundary } from "@t3tools/provider-core/server/ProviderAdapter";
-import { readRecord, transaction, writeRecord } from "../../durable/store.ts";
+import { listRecords, readRecord, transaction, writeRecord } from "../../durable/store.ts";
 import type { PmProviderBoundaryError, PmProviderLease } from "./contract.ts";
 
 export const PM_CONTINUATIONS = "provider:t3code:continuations";
@@ -198,18 +198,69 @@ export function savePmContinuation(input: {
       throw pmExecutionError(409, "session_mismatch", "The Chat generation no longer owns this continuation.");
     writeRecord(PM_CONTINUATIONS, key, record);
   });
+  return nativeSessionRef({ providerInstanceId: lease.instanceId, driver: lease.localDriver, driverKind: lease.instance.driverKind,
+    instanceRevision: lease.revision, cwd: lease.cwd, nativeSessionId: nativeId, modelId: session.model ?? undefined, thread, turns, nativeHistory });
+}
+
+type NativeSessionRefSource = {
+  providerInstanceId: string; driver: ProviderDriver; driverKind: ProviderDriverKind; instanceRevision: number; cwd: string;
+  nativeSessionId: string; modelId?: string; thread: OrchestrationV2ProviderThread; turns: Iterable<OrchestrationV2ProviderTurn>;
+  nativeHistory?: ProviderNativeHistoryBoundary;
+};
+/** Stable tip/head selection shared by live saves and stored-record decoding. */
+function nativeSessionRef(input: NativeSessionRefSource): NativeSessionRef {
   let lastTurn: OrchestrationV2ProviderTurn | undefined;
-  for (const turn of turns) if (!lastTurn || turn.ordinal > lastTurn.ordinal) lastTurn = turn;
+  for (const turn of input.turns) if (!lastTurn || turn.ordinal > lastTurn.ordinal) lastTurn = turn;
   const nativeTurn = lastTurn?.status === "completed" ? lastTurn.nativeTurnRef : undefined;
-  const turnId = nativeTurn?.driver === lease.instance.driverKind && nativeTurn.strength === "strong" && nativeTurn.nativeId?.trim()
-    ? nativeTurn.nativeId : nativeHistory?.latestCompletedTurnRef?.nativeId;
-  const messageId = lease.localDriver === "claude"
-    ? turnId ?? thread.nativeMetadata?.forkHeadMessageId
-    : thread.nativeConversationHeadRef?.driver === lease.instance.driverKind && thread.nativeConversationHeadRef.strength === "strong"
-      ? thread.nativeConversationHeadRef.nativeId : undefined;
-  return { providerInstanceId: lease.instanceId, driver: lease.localDriver, sessionId: nativeId, instanceRevision: lease.revision,
-    cwd: lease.cwd, ...(session.model ? { modelId: session.model } : {}),
+  const turnId = nativeTurn?.driver === input.driverKind && nativeTurn.strength === "strong" && nativeTurn.nativeId?.trim()
+    ? nativeTurn.nativeId : input.nativeHistory?.latestCompletedTurnRef?.nativeId;
+  const messageId = input.driver === "claude"
+    ? turnId ?? input.thread.nativeMetadata?.forkHeadMessageId
+    : input.thread.nativeConversationHeadRef?.driver === input.driverKind && input.thread.nativeConversationHeadRef.strength === "strong"
+      ? input.thread.nativeConversationHeadRef.nativeId : undefined;
+  return { providerInstanceId: input.providerInstanceId, driver: input.driver, sessionId: input.nativeSessionId, instanceRevision: input.instanceRevision,
+    cwd: input.cwd, ...(input.modelId ? { modelId: input.modelId } : {}),
     ...(turnId ? { turnId } : {}), ...(messageId ? { messageId } : {}) };
+}
+
+/** Reproduces the NativeSessionRef that savePmContinuation returned for this stored record. */
+export function continuationRef(record: PmContinuationRecord): NativeSessionRef | undefined {
+  try {
+    const session = Schema.decodeUnknownSync(OrchestrationV2ProviderSessionJson)(record.providerSessionJson);
+    const thread = Schema.decodeUnknownSync(OrchestrationV2ProviderThreadJson)(record.providerThreadJson);
+    const turns = record.providerTurnsJson.map((value) => Schema.decodeUnknownSync(OrchestrationV2ProviderTurnJson)(value));
+    let nativeHistory: ProviderNativeHistoryBoundary | undefined;
+    try { nativeHistory = decodePmNativeHistory(record.nativeHistory, thread.driver, record.nativeSessionId); } catch { nativeHistory = undefined; }
+    return nativeSessionRef({ providerInstanceId: record.providerInstanceId, driver: record.localDriver, driverKind: thread.driver,
+      instanceRevision: record.instanceRevision, cwd: record.cwd, nativeSessionId: record.nativeSessionId, modelId: session.model ?? undefined,
+      thread, turns, ...(nativeHistory ? { nativeHistory } : {}) });
+  } catch {
+    return undefined;
+  }
+}
+
+/** Newest-first native cursors for one Chat thread; malformed or closed records are ignored. */
+export function listPmContinuationRefs(ownerThreadId: string, providerInstanceId?: string): NativeSessionRef[] {
+  const refs: { ref: NativeSessionRef; createdAt: number; key: string }[] = [];
+  for (const raw of listRecords<unknown>(PM_CONTINUATIONS)) {
+    const parsed = recordSchema.safeParse(raw);
+    if (!parsed.success) continue;
+    const record = parsed.data;
+    if (record.ownerThreadId !== ownerThreadId
+      || (providerInstanceId !== undefined && record.providerInstanceId !== providerInstanceId)) continue;
+    let thread: OrchestrationV2ProviderThread;
+    try { thread = Schema.decodeUnknownSync(OrchestrationV2ProviderThreadJson)(record.providerThreadJson); }
+    catch { continue; }
+    if (thread.status === "error" || thread.status === "closed") continue;
+    const ref = continuationRef(record);
+    if (!ref) continue;
+    const generation = readRecord<{ createdAt?: unknown }>("chat:generations", record.lastGenerationId);
+    const createdAt = typeof generation?.createdAt === "string" ? Date.parse(generation.createdAt) : Number.NaN;
+    refs.push({ ref, createdAt: Number.isFinite(createdAt) ? createdAt : Number.NEGATIVE_INFINITY,
+      key: JSON.stringify([record.providerInstanceId, record.instanceRevision, record.cwd, record.nativeSessionId]) });
+  }
+  refs.sort((left, right) => right.createdAt - left.createdAt || (left.key < right.key ? -1 : left.key > right.key ? 1 : 0));
+  return refs.map((entry) => entry.ref);
 }
 
 export function nextPmOrdinal(value: number): number {

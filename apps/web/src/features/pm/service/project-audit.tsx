@@ -14,6 +14,8 @@ import { useProjectAudit, usePmService } from "./pm-service"
 import { allowed, useText } from "./pm-ui"
 import styles from "./project-activity.module.css"
 import { HumanIdentity } from "./human-identity"
+import { pmApiUrl } from "@/lib/api-base"
+import { agentUrl } from "@/lib/agent-url"
 
 export type ProjectAuditHistoryProps = { projectId: string }
 
@@ -140,13 +142,13 @@ function AuditExecutionLink({ entry }: { entry: ProjectAuditEntry }) {
     pending.current = controller
     setBusy(true); setNotice(undefined)
     try {
-      const response = await fetch(`/agent/api/pm-tools/calls/${encodeURIComponent(entry.correlation!.operationId)}`, { credentials: "same-origin", redirect: "error", signal: controller.signal })
+      const response = await fetch(pmApiUrl(`/agent/api/pm-tools/calls/${encodeURIComponent(entry.correlation!.operationId)}`), { credentials: "same-origin", redirect: "error", signal: controller.signal })
       if (!response.ok) throw new Error("Operation unavailable")
       const record = pmToolCallProjectionSchema.parse(await response.json())
       if (record.operationId !== entry.correlation!.operationId || record.visibility !== "visible") throw new Error("Operation unavailable")
       if (controller.signal.aborted) return
       if (!record.threadId) { setNotice(t("这是外部调用，没有 Agent Session；原操作与命令仍由收据关联。", "This external invocation has no Agent Session; the operation and command remain receipt-linked.")); return }
-      navigate(`/agent/workspace?thread=${encodeURIComponent(record.threadId)}#pm-operation-${encodeURIComponent(record.operationId)}`)
+      navigate(agentUrl("/workspace", { threadId: record.threadId, hash: `#pm-operation-${encodeURIComponent(record.operationId)}` }))
     } catch {
       if (!controller.signal.aborted) setNotice(t("原操作当前不可访问或未保存在此 Agent 中；审计记录不授予会话访问权。", "The original operation is currently inaccessible or not stored by this Agent; an audit entry grants no session access."))
     } finally {

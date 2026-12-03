@@ -77,7 +77,7 @@ mcpOAuthRoutes.get('/oauth/mcp/authorize', c => {
   const input = parameters(new URL(c.req.url).searchParams);
   try { validateAuthorization(input); }
   catch (error) { const redirect = authorizationFailureRedirect(input, error); if (redirect) return c.redirect(redirect, 302); throw error; }
-  return c.redirect(`/connect-agent?${new URLSearchParams(input)}`, 302);
+  return c.redirect(`/agent/connect-agent?${new URLSearchParams(input)}`, 302);
 });
 mcpOAuthRoutes.post('/oauth/mcp/approval', async c => c.json(await approval(c.req.raw, await json(c.req.raw))));
 mcpOAuthRoutes.post('/oauth/mcp/decision', async c => c.json(await decide(c.req.raw, await json(c.req.raw))));

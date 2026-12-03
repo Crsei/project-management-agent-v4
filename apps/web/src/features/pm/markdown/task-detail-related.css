@@ -43,7 +43,7 @@ button.td-blocker-link { cursor: pointer; }
 .td-watch-error-trigger:focus-visible { outline: 2px solid var(--focus, var(--ring)); outline-offset: 3px; }
 .td-watch-error-popover { width: min(280px, calc(100vw - 24px)); padding: 12px; font-size: 12px; overflow-wrap: anywhere; }
 .td-watch-error-popover p { margin: 0 0 8px; color: var(--destructive); }
-.td-child-list, .td-attachment-list, .td-audit-list { margin: 0; padding: 0; list-style: none; }
+.td-child-list, .td-attachment-list { margin: 0; padding: 0; list-style: none; }
 .td-child-list > li { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--border); }
 .td-child-list > li > svg, .td-attachment-list > li > svg { flex: 0 0 auto; color: var(--muted-foreground); }
 .td-child-link { display: grid; flex: 1 1 auto; gap: 2px; padding: 3px 4px; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; text-align: start; overflow-wrap: anywhere; cursor: pointer; }
@@ -68,15 +68,10 @@ button.td-blocker-link { cursor: pointer; }
 .td-delivery-controls :where(input, [data-slot="select-trigger"], textarea, button) { max-width: 100%; }
 .td-delivery-controls pre { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
 .td-task-audit { min-width: 0; }
-.td-audit-list > li { padding-block: 10px; border-bottom: 1px solid var(--border); }
-.td-audit-line { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 5px; }
-.td-audit-line strong { font-size: 12px; font-weight: 500; overflow-wrap: anywhere; }
-.td-audit-line time { color: var(--muted-foreground); font-size: 10px; }
-.td-audit-list details { font-size: 11px; }
-.td-audit-list dl { display: grid; gap: 5px; margin-block: 8px; padding: 8px; border-radius: 4px; background: var(--muted); }
-.td-audit-list dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; }
-.td-audit-list dt { font-weight: 500; }
-.td-audit-list dd { margin: 0; overflow-wrap: anywhere; }
+.td-task-audit-list { display: flex; flex-direction: column; border-top: 1px solid var(--border); }
+.td-task-audit-list > [role="listitem"] { border-bottom: 1px solid var(--border); }
+.td-task-audit-list > [role="listitem"]:last-child { border-bottom: 0; }
+.td-task-audit-actor { padding: 0 16px 10px; }
 .td-audit-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 @media (max-width: 600px) {
   .task-detail-related { gap: 22px; }

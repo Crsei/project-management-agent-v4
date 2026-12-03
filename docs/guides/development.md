@@ -62,7 +62,8 @@ Worker 事件发布达到 10 次失败后保留原事件并隔离该工作区。
 | `apps/server/worker` | 持久事件发布、保留维护与心跳 |
 | `apps/server/agent` | Agent API、持久会话、Provider 与 CLI 执行；目录由 PM resolve |
 | `apps/server/gateway` | 公共同源网关、API/WS 代理和统一静态托管 |
-| `apps/web` | 统一 Vite SPA；`/pm`、`/agent`、隔离 `/lab/pm` 与 Storybook |
+| `apps/web` | PM Vite SPA；`/pm`、隔离 `/lab/pm` 与 Storybook；Agent Chat 迁移期间保留历史入口 |
+| `apps/agent-web` | 独立 Agent Vite SPA；`/agent` 对话、运行面板、设置、Usage、MCP 连接与终端 |
 | `apps/desktop` / `apps/marketing` | 完整本地服务组的 Electron 宿主 / 静态营销站 |
 | `packages/agent-contracts` / `agent-client-runtime` | Agent 协议与 same-origin 前缀 HTTP/WS 客户端 |
 | `vendor/*` | 单 pnpm workspace 内的固定导入 UI/协议源包，不引用来源仓目录 |
@@ -77,7 +78,7 @@ Worker 事件发布达到 10 次失败后保留原事件并隔离该工作区。
 | `tests` | 真实数据库、HTTP、Worker 和恢复验收 |
 | `deploy` | 专用 PostgreSQL Compose 与运行手册 |
 
-PM 后端编译到根 `dist`，Agent 服务编译到 `apps/server/agent/dist`；唯一 Web 产物为 `apps/web/dist`。`pnpm build:v4` 构建 PM、Agent 合同与运行时、Agent 服务及统一 Web。根 `check`、`check:web`、`typecheck:agent`、`test:agent`、`typecheck:marketing`、`build:desktop`、`build:marketing` 分别覆盖对应工程，不能相互代替。
+PM 后端编译到根 `dist`，Agent 服务编译到 `apps/server/agent/dist`；Web 产物为 `apps/web/dist`（`/pm`）与 `apps/agent-web/dist`（`/agent`）。`pnpm build:v4` 构建 PM、Agent 合同与运行时、Agent 服务与 PM Web；Agent Web 目前单独运行 `pnpm --filter @pm/agent-web build`，根聚合接入需同时审阅 t3code host build inputs。根 `check`、`check:web`、`typecheck:agent`、`test:agent`、`typecheck:marketing`、`build:desktop`、`build:marketing` 分别覆盖对应工程，不能相互代替。
 
 
 
@@ -138,7 +139,7 @@ PM_OPENHANDS_AUTHORING_SOURCE=/ABS/authenticated-public-openhands node scripts/c
 4. `host` 阶段单独构建宿主并运行协议和 Agent 扩展集成；`agent` 阶段校验 Agent 随包 host 的清单/哈希并显式使用其入口运行全量 Node 回归。源码宿主和打包入口的行为覆盖不合并。
 5. 独立 backend/agent 先检查 contracts/client 声明、PM 主入口及 Agent bundle；这些存在性检查只是前提，不能证明产物仍对应当前源码。源码变化后先重新执行 build。
 
-默认 CI 的完整阶段不由开发者选择器或缓存替换。Turbo 承接六 lint、九 build/typecheck 叶与独立 host，均按完整公共输入/输出复用成功结果；声明/完整类型/PM emit/Agent/Web/marketing 不因看似重复而合并。文档、合同、边界、许可/来源、host 测试、完整 backend/agent、真实夹具与清理始终新鲜。文件/glob 与计时协议见[测试说明](../../tests/README.md)。
+默认 CI 的完整阶段不由开发者选择器或缓存替换。Turbo 承接七 lint、十一 build/typecheck 叶与独立 host，均按完整公共输入/输出复用成功结果；声明/完整类型/PM emit/Agent/Web/marketing 不因看似重复而合并。文档、合同、边界、许可/来源、host 测试、完整 backend/agent、真实夹具与清理始终新鲜。文件/glob 与计时协议见[测试说明](../../tests/README.md)。
 
 ### 开发者受影响检查
 

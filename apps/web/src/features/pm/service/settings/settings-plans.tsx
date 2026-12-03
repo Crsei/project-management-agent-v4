@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router"
 import { ArrowUpRight, ChevronDown } from "lucide-react"
 import { useText } from "../pm-ui"
 import { SettingsSection, type SettingsPageProps } from "./settings-shared"
-import { UsageNavigationLink } from "../../../agent/src/usage/navigation"
+import { UsageNavigationLink } from "../../agent/usage-navigation"
 
 type LocalizedText = readonly [string, string]
 

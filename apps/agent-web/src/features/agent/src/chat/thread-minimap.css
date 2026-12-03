@@ -1,0 +1,133 @@
+/*
+ * Per-message navigation rail. Every selector is namespaced with
+ * `.thread-minimap` so it cannot leak into other chat surfaces.
+ */
+.thread-minimap {
+  position: absolute;
+  top: 3.25rem;
+  right: 0.5rem;
+  bottom: 11rem;
+  z-index: 10;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+.thread-minimap-rail {
+  pointer-events: auto;
+  max-height: 100%;
+  padding: 0.3rem 0.15rem;
+  border: 1px solid color-mix(in oklab, var(--border, #d4d4d8) 70%, transparent);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--background, #ffffff) 78%, transparent);
+  box-shadow: 0 1px 4px color-mix(in oklab, #000000 8%, transparent);
+  backdrop-filter: blur(6px);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.thread-minimap-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.thread-minimap-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.thread-minimap-item {
+  display: flex;
+  margin: 0;
+  padding: 0;
+}
+
+.thread-minimap-tick {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 1.25rem;
+  height: 0.55rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.thread-minimap-tick::before {
+  content: "";
+  display: block;
+  width: 0.55rem;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--muted-foreground, #71717a);
+  opacity: 0.36;
+  transition: width 120ms ease, height 120ms ease, opacity 120ms ease, background-color 120ms ease;
+}
+
+.thread-minimap-tick[data-role="user"]::before {
+  width: 0.75rem;
+  opacity: 0.6;
+}
+
+.thread-minimap-tick[data-role="tool"]::before {
+  height: 1px;
+  opacity: 0.5;
+}
+
+.thread-minimap-tick[data-role="other"]::before {
+  width: 0.35rem;
+  opacity: 0.28;
+}
+
+.thread-minimap-tick:hover::before {
+  opacity: 0.85;
+}
+
+.thread-minimap-tick[aria-current="true"]::before {
+  width: 0.9rem;
+  height: 3px;
+  background: var(--foreground, #18181b);
+  opacity: 1;
+}
+
+.thread-minimap-tick:focus-visible {
+  outline: 2px solid var(--ring, #3b82f6);
+  outline-offset: 2px;
+  border-radius: 999px;
+}
+
+.thread-minimap-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Narrow panes and small viewports hide the rail rather than crowd the thread. */
+@media (max-width: 900px) {
+  .thread-minimap {
+    display: none;
+  }
+}
+
+@container (max-width: 900px) {
+  .thread-minimap {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thread-minimap-tick::before {
+    transition: none;
+  }
+}

@@ -158,15 +158,20 @@ export function EntityDetail({ controller: c, en, fullPage = false, onClose, onE
   const changesToggle = task || isDocument || c.selected?.entity.entity === 'requirement' ? <button type="button" className="detail-tab-action" aria-expanded={historyOpen} aria-controls="entity-change-history" onClick={() => setHistoryOpen(value => !value)}>{en ? 'Version history' : '历史版本'}</button> : null;
   return <section className={`entity-detail ${fullPage ? 'entity-detail-full' : ''} ${task ? 'task-entity-detail' : ''} ${task && tab === 'source' && !historyOpen ? 'is-source-split' : ''} ${historyOpen ? 'is-history-review' : ''}`} aria-label={task ? (en ? 'Task detail' : '任务详情') : (en ? 'Entity detail' : '对象详情')} data-testid="entity-detail" onKeyDownCapture={event => { if (historyOpen && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') event.preventDefault(); }}>
     {task ? <CollectionContextMenu actions={historyOpen ? taskActions.filter(action => action.id === 'copy-link' || action.id === 'open-page') : taskActions} trigger={<header tabIndex={0} className="task-detail-toolbar" aria-label={en ? 'Task header actions' : '任务标题操作'}>
-      {fullPage && <button type="button" className="icon-button" aria-label={en ? 'Back to collection' : '返回集合'} onClick={onClose}><ArrowLeft size={16} /></button>}
-      <div className="task-toolbar-identity">{c.entity?.project && <><button type="button" className="task-project-link" title={c.projects.find(file => file.id === c.entity?.project)?.entity.title || c.entity.project} onClick={() => c.wikiLink(c.entity!.project!)}>{c.projects.find(file => file.id === c.entity?.project)?.entity.title || c.entity.project}</button><span aria-hidden="true">/</span></>}<span className="mono">{c.selectedId}</span></div>
-      {!historyOpen && <TaskCompletionAction controller={c} en={en} />}
-      {!historyOpen && <TaskDetailWatch controller={c} en={en} />}
-      {!historyOpen && agentAction}
-      <button type="button" className="icon-button" aria-label={en ? 'Copy task link' : '复制任务链接'} title={en ? 'Copy task link' : '复制任务链接'} onClick={() => { void copyTaskLink(); }}><Link size={15} /></button>
-      {!historyOpen && <CollectionActionMenu actions={taskActions} trigger={<button type="button" className="icon-button" aria-label={en ? 'More task actions' : '更多任务操作'}><MoreHorizontal size={16} /></button>} />}
-      {!fullPage && onExpand && <button type="button" className="icon-button" aria-label={en ? 'Expand entity' : '展开对象'} title={en ? 'Open full page · same draft' : '全页打开 · 保留草稿'} data-testid="expand-entity" onClick={openTaskPage}><ArrowUpRight size={16} /></button>}
-      <button type="button" className="icon-button" aria-label={fullPage ? (en ? 'Close task and return' : '关闭任务并返回') : (en ? 'Close inspector' : '关闭详情')} onClick={onClose}><X size={16} /></button>
+      <div className="task-toolbar-identity">
+        {fullPage && <button type="button" className="icon-button" aria-label={en ? 'Back to collection' : '返回集合'} onClick={onClose}><ArrowLeft size={16} /></button>}
+        {c.entity?.project && <><button type="button" className="task-project-link" title={c.projects.find(file => file.id === c.entity?.project)?.entity.title || c.entity.project} onClick={() => c.wikiLink(c.entity!.project!)}>{c.projects.find(file => file.id === c.entity?.project)?.entity.title || c.entity.project}</button><span aria-hidden="true">/</span></>}
+        <span className="mono" title={c.selectedId}>{c.selectedId}</span>
+      </div>
+      <div className="task-toolbar-actions">
+        {!historyOpen && <TaskCompletionAction controller={c} en={en} />}
+        {!historyOpen && <TaskDetailWatch controller={c} en={en} />}
+        {!historyOpen && agentAction}
+        <button type="button" className="icon-button" aria-label={en ? 'Copy task link' : '复制任务链接'} title={en ? 'Copy task link' : '复制任务链接'} onClick={() => { void copyTaskLink(); }}><Link size={15} /></button>
+        {!historyOpen && <CollectionActionMenu actions={taskActions} trigger={<button type="button" className="icon-button" aria-label={en ? 'More task actions' : '更多任务操作'}><MoreHorizontal size={16} /></button>} />}
+        {!fullPage && onExpand && <button type="button" className="icon-button" aria-label={en ? 'Expand entity' : '展开对象'} title={en ? 'Open full page · same draft' : '全页打开 · 保留草稿'} data-testid="expand-entity" onClick={openTaskPage}><ArrowUpRight size={16} /></button>}
+        <button type="button" className="icon-button" aria-label={fullPage ? (en ? 'Close task and return' : '关闭任务并返回') : (en ? 'Close inspector' : '关闭详情')} onClick={onClose}><X size={16} /></button>
+      </div>
     </header>} /> : <div className="detail-heading">
       {fullPage && <button className="icon-button detail-back" aria-label={en ? 'Back to collection' : '返回集合'} onClick={onClose}><ArrowLeft size={18} /></button>}
       <div className="detail-identity"><div className="detail-identity-meta"><FileText size={13} /><span className="mono">{c.selected?.id || c.unsupported?.id || c.selectedId}</span>{c.entity?.archived && <span className="draft-pill">{en ? 'Archived' : '已归档'}</span>}{c.draft && <span className="draft-pill">{en ? 'Draft' : '草稿'}</span>}</div><h2>{c.entity?.title || c.source?.path.split('/').pop() || (en ? 'Entity unavailable' : '对象不可用')}</h2></div>

@@ -7,6 +7,7 @@ import { AppProviders } from "@/providers/app-providers"
 import { AppRoutes } from "@/routes"
 import { installPageExit } from "@/lib/page-exit"
 import { installDesktopShell } from "@/lib/desktop-shell"
+import { postPmEmbed } from "@/lib/embed"
 import "@/index.css"
 
 const container = document.getElementById("root")
@@ -24,6 +25,7 @@ function BootstrapReady({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     window.dispatchEvent(new Event("dovspace:ready"))
     document.getElementById("dovspace-boot")?.remove()
+    postPmEmbed({ type: "pm:ready" })
   }, [])
   return children
 }

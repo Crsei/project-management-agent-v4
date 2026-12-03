@@ -11,7 +11,7 @@ export const markdownDiffLimits = { characters: 160_000, blocks: 500, nodes: 12_
 export type HistoryNode = SyntaxNode & { identifier?: string; label?: string; lang?: string | null; meta?: string | null };
 export type MarkdownBlock = { node: HistoryNode | null; source: string; start: number; end: number; text: string; context: HistoryNode[]; key: string };
 export type TextRange = { start: number; end: number };
-export type MarkdownChange = { kind: 'equal' | 'added' | 'removed' | 'changed'; before?: MarkdownBlock; after?: MarkdownBlock; beforeRanges: TextRange[]; afterRanges: TextRange[]; syntaxOnly: boolean };
+export type MarkdownChange = { kind: 'equal' | 'added' | 'removed' | 'changed'; before?: MarkdownBlock; after?: MarkdownBlock; beforeRanges: TextRange[]; afterRanges: TextRange[]; syntaxOnly: boolean; absorbed?: boolean };
 export type MarkdownDiffModel = { kind: 'rendered'; changes: MarkdownChange[]; count: number } | { kind: 'fallback'; reason: 'size' | 'structure' | 'complexity' | 'unsupported' };
 const parser = unified().use(remarkParse).use(remarkGfm, { singleTilde: false }).use(remarkMath);
 const supported: Record<string, true> = Object.fromEntries(['root', 'paragraph', 'heading', 'text', 'emphasis', 'strong', 'delete', 'link', 'linkReference', 'image', 'imageReference', 'definition', 'footnoteReference', 'footnoteDefinition', 'blockquote', 'list', 'listItem', 'table', 'tableRow', 'tableCell', 'code', 'inlineCode', 'math', 'inlineMath', 'html', 'break', 'thematicBreak', 'workspaceStyle', 'workspaceCallout', 'workspaceEmbed', 'workspaceAnchor'].map(type => [type, true]));
@@ -112,6 +112,42 @@ export function markdownTextRanges(before: string, after: string): { beforeRange
   return { beforeRanges, afterRanges };
 }
 
+/** A merge often trims the last period, so ignore spacing and trailing punctuation. */
+function comparableParagraphText(text: string): string {
+  return text.trim().replace(/\s+/g, ' ').replace(/[。.!！?？;；:：,，、]+$/u, '');
+}
+
+/**
+ * A paragraph merged with the next one keeps both texts but loses their
+ * separator. The block diff cannot pair the old second paragraph with the new
+ * merged one, so it reports that text as deleted. Mark those removals so the
+ * inline review does not show unchanged text as removed.
+ */
+function markAbsorbedParagraphs(changes: MarkdownChange[]): void {
+  let anchor: MarkdownBlock | null = null;
+  for (let index = 0; index < changes.length; index++) {
+    const change = changes[index]!;
+    if (change.kind === 'changed' || change.kind === 'added') {
+      const after = change.after?.node?.type === 'paragraph' ? change.after : null;
+      const merged = change.kind === 'added' || (change.before?.node?.type === 'paragraph'
+        && change.after?.node?.type === 'paragraph' && change.after.text.startsWith(change.before.text));
+      anchor = merged ? after : null;
+      continue;
+    }
+    if (change.kind !== 'removed') { anchor = null; continue; }
+    const block = change.before;
+    if (!anchor || block?.node?.type !== 'paragraph' || !block.text.trim()) continue;
+    if (!comparableParagraphText(anchor.text).includes(comparableParagraphText(block.text))) continue;
+    change.absorbed = true;
+    // The paragraph separator disappeared with the merge; it is formatting
+    // noise for the same change, not a separate deletion.
+    for (let previous = index - 1; previous >= 0 && changes[previous]!.kind === 'removed'; previous--) {
+      if (changes[previous]!.before?.text.trim()) break;
+      changes[previous]!.absorbed = true;
+    }
+  }
+}
+
 /** Exact source coverage includes blank lines, comments, definitions and final-newline changes. */
 export function buildMarkdownDiff(before: string, after: string): MarkdownDiffModel {
   if (before.length + after.length > markdownDiffLimits.characters) return { kind: 'fallback', reason: 'size' };
@@ -147,6 +183,7 @@ export function buildMarkdownDiff(before: string, after: string): MarkdownDiffMo
         else { add(undefined, newBlock); newIndex++; }
       }
     }
+    markAbsorbedParagraphs(changes);
     return { kind: 'rendered', changes, count: changes.filter(change => change.kind !== 'equal').length };
   } catch (error) {
     return { kind: 'fallback', reason: error instanceof DiffLimit ? error.reason : 'unsupported' };

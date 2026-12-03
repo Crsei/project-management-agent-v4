@@ -60,6 +60,8 @@ import { chatOnlyEnvironment } from './execution.testkit.ts';
 import type { ChatContextInput } from "@agent-workspace/contracts/message-context";
 import { contextDigest, resolveChatContextItems } from "./message-context.ts";
 import { createPmVisibilityProjector } from "../pm-visibility.ts";
+import { getProviderBinding } from "./provider-bindings.ts";
+import { getChatContextHandoff } from "./context-handoffs.ts";
 import type { ChatAttachment } from "@t3tools/contracts";
 import { providerAttachmentsDirectory, resolveAttachmentPath } from "../providers/t3code/upstream-services/attachments.ts";
 import { resolveProviderRuntime } from "../providers/runtime.ts";
@@ -2343,5 +2345,148 @@ test("portable handoff preflights historical files before accepting a new text-o
     assert.equal(listChatGenerations(first.id).length, count);
     assert.equal(getChatGeneration(latest.id)!.continuationId, undefined);
     assert.equal(provider.prompts.length, turns, "Recovery preflights historical payloads before accepting or dispatching.");
+  } finally { await provider.close(); }
+});
+
+test("A → B → A keeps per-Provider bindings and sends the unseen delta back to A", async () => {
+  const prompts: { instanceId: string; prompt: string; resume?: NativeSessionRef }[] = [];
+  const sessions = new Map<string, string>();
+  const instanceA = createProviderInstance({
+    instanceId: "switch-a", driver: "codex", label: "Switch A",
+    config: { binaryPath: join(directory, "switch-a-cli"), homePath: join(directory, "switch-a-home") }, environment: [],
+  });
+  const instanceB = createProviderInstance({
+    instanceId: "switch-b", driver: "codex", label: "Switch B",
+    config: { binaryPath: join(directory, "switch-b-cli"), homePath: join(directory, "switch-b-home") }, environment: [],
+  });
+  codexAdapter.check = async () => ({
+    installation: { status: "installed", checkedAt: new Date().toISOString() },
+    authentication: "authenticated", nativeSessionReady: true,
+    models: [{ id: "chat-model", label: "Switch model", source: "discovered", temperature: false }],
+    methods: [], canLogout: false,
+    capabilities: { nativeResume: true, nativeFork: false, boundedFork: false, modelTransition: "portable", portableHandoff: true },
+  });
+  codexAdapter.run = async (context, options) => {
+    const sequence = (Number(sessions.get(context.instanceId) ?? "0") + 1);
+    sessions.set(context.instanceId, String(sequence));
+    prompts.push({ instanceId: context.instanceId, prompt: options.prompt, resume: options.resume });
+    const nativeSession: NativeSessionRef = {
+      providerInstanceId: context.instanceId,
+      driver: "codex",
+      sessionId: options.resume?.sessionId ?? `native-${context.instanceId}-${sequence}`,
+      turnId: randomUUID(),
+      cwd: context.cwd,
+      modelId: options.model,
+      instanceRevision: context.revision,
+    };
+    options.onSession?.(nativeSession);
+    const text = `reply-${context.instanceId}`;
+    options.onText?.(text);
+    return { text, nativeSession };
+  };
+  const switchRequest = (messageId: string, text: string): ChatRequest => ({
+    id: "switch-thread",
+    trigger: "submit-message",
+    messages: [
+      ...getThreadBranch("switch-thread").map(entry => ({ id: entry.id, ...entry.content }) as ChatRequest["messages"][number]),
+      { id: messageId, role: "user", parts: [{ type: "text", text }] },
+    ],
+  });
+  ensureThread("switch-thread", undefined, fixtureSelection);
+  updateThread("switch-thread", {
+    settings: { ...getThread("switch-thread")!.settings, providerInstanceId: instanceA.instanceId, model: "chat-model", systemPrompt: "same" },
+  });
+  const first = await submitChat(switchRequest("a-one", "alpha-one"));
+  await drain(first.id);
+  const firstA = getChatGeneration(first.id)!;
+  assert.equal(firstA.handoff?.mode, "portable");
+  assert.equal(firstA.nativeSession?.sessionId, "native-switch-a-1");
+  assert.match(prompts[0]!.prompt, /alpha-one/);
+  assert.equal(getProviderBinding("switch-thread", instanceA.instanceId)?.nativeSession.sessionId, "native-switch-a-1");
+
+  updateThread("switch-thread", {
+    settings: { ...getThread("switch-thread")!.settings, providerInstanceId: instanceB.instanceId, model: "chat-model" },
+  });
+  const second = await submitChat(switchRequest("b-one", "beta-one"));
+  await drain(second.id);
+  const firstB = getChatGeneration(second.id)!;
+  assert.equal(firstB.nativeSession?.sessionId, "native-switch-b-1");
+  assert.equal(prompts[1]!.resume, undefined);
+  assert.match(prompts[1]!.prompt, /alpha-one/);
+  assert.match(prompts[1]!.prompt, /reply-switch-a/);
+  assert.equal(getChatContextHandoff(second.id)?.strategy, "full_thread_summary");
+
+  updateThread("switch-thread", {
+    settings: { ...getThread("switch-thread")!.settings, providerInstanceId: instanceA.instanceId, model: "chat-model" },
+  });
+  const third = await submitChat(switchRequest("a-two", "alpha-two"));
+  await drain(third.id);
+  assert.equal(prompts[2]!.resume?.sessionId, "native-switch-a-1");
+  assert.match(prompts[2]!.prompt, /beta-one/);
+  assert.match(prompts[2]!.prompt, /reply-switch-b/);
+  assert.doesNotMatch(prompts[2]!.prompt, /alpha-one/);
+  assert.equal(getChatContextHandoff(third.id)?.strategy, "delta_since_target_last_seen");
+  assert.equal(getProviderBinding("switch-thread", instanceA.instanceId)?.nativeSession.sessionId, "native-switch-a-1");
+  assert.equal(getProviderBinding("switch-thread", instanceB.instanceId)?.nativeSession.sessionId, "native-switch-b-1");
+
+  const generationBody = await (await chatRoutes.request("http://localhost/chat/threads/switch-thread/generations")).json() as {
+    generations: Array<Record<string, unknown>>;
+  };
+  const publicThird = generationBody.generations.find(entry => entry.id === third.id)!;
+  assert.equal((publicThird.contextHandoff as Record<string, unknown>).strategy, "delta_since_target_last_seen");
+  assert.equal((publicThird.contextHandoff as Record<string, unknown>).coveredGenerationCount, 1);
+  assert.equal(JSON.stringify(publicThird).includes("summaryText"), false);
+  const threadBody = await (await chatRoutes.request("http://localhost/chat/threads/switch-thread")).json() as {
+    thread: { providerBindings: Array<Record<string, unknown>> };
+  };
+  assert.deepEqual(threadBody.thread.providerBindings.map(entry => entry.providerInstanceId).sort(), ["switch-a", "switch-b"]);
+  assert.equal(JSON.stringify(threadBody.thread.providerBindings).includes("native-switch"), false);
+
+  const restarted = await chatRoutes.request("http://localhost/chat/threads/switch-thread/native-session/restart", {
+    method: "POST",
+    body: "{}",
+  });
+  assert.equal(restarted.status, 200);
+  assert.equal(listRecords("chat:provider-bindings").length, 0, "explicit restart drops provider-native bindings");
+  deleteThread("switch-thread");
+  assert.equal(listRecords("chat:context-handoffs").length, 0);
+  assert.equal(listRecords("chat:provider-bindings").length, 0);
+});
+
+test("a failed target Provider does not invalidate the previous Provider binding", async () => {
+  const provider = await localProvider();
+  try {
+    configure();
+    const target = createProviderInstance({
+      instanceId: "switch-failing", driver: "codex", label: "Failing target",
+      config: { binaryPath: join(directory, "unavailable-failing-cli"), homePath: join(directory, "failing-home") }, environment: [],
+    });
+    const check = codexAdapter.check, run = codexAdapter.run;
+    codexAdapter.check = async (context, signal) => context.instanceId === target.instanceId
+      ? { installation: { status: "installed", checkedAt: new Date().toISOString() }, authentication: "authenticated",
+          nativeSessionReady: true, models: [{ id: "chat-model", label: "Failing model", source: "discovered", temperature: false }],
+          methods: [], canLogout: false,
+          capabilities: { nativeResume: true, nativeFork: false, boundedFork: false, modelTransition: "native", portableHandoff: true } }
+      : check(context, signal);
+    codexAdapter.run = async (context, options) => {
+      if (context.instanceId === target.instanceId) throw Object.assign(new Error("target failed"), { code: "provider_error" });
+      return run(context, options);
+    };
+    const first = await submitChat(request());
+    await drain(first.id);
+    assert.equal(getProviderBinding("chat-thread", "chat-local")?.status, "ready");
+
+    updateThread("chat-thread", { settings: { ...getThread("chat-thread")!.settings, providerInstanceId: target.instanceId } });
+    const failed = await submitChat(nextRequest("chat-thread", "failing-turn"));
+    await drain(failed.id);
+    assert.equal(getChatGeneration(failed.id)?.status, "failed");
+    assert.equal(getProviderBinding("chat-thread", "chat-local")?.status, "ready");
+    assert.equal(getProviderBinding("chat-thread", target.instanceId), undefined);
+
+    updateThread("chat-thread", { settings: { ...getThread("chat-thread")!.settings, providerInstanceId: "chat-local" } });
+    const resumed = await submitChat(nextRequest("chat-thread", "resume-after-failure"));
+    await drain(resumed.id);
+    assert.equal(getChatGeneration(resumed.id)?.status, "completed");
+    assert.equal(provider.prompts.at(-1)?.resume?.sessionId, getProviderBinding("chat-thread", "chat-local")?.nativeSession.sessionId);
   } finally { await provider.close(); }
 });

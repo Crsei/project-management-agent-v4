@@ -18,6 +18,7 @@ import { pmKeys } from "../pm-data"
 import { useWebhooks } from "./use-webhooks"
 import { pluginCatalog, pluginCategories, type PluginCategory, type PluginDefinition } from "./plugin-catalog"
 import { SettingsSection, type SettingsPageProps } from "./settings-shared"
+import { agentUrl } from "@/lib/agent-url"
 import { RadixSelect } from "@/components/ui/radix-select"
 
 function PluginImplementation({ plugin }: { plugin: PluginDefinition }) {
@@ -125,7 +126,7 @@ function PluginCatalogSurface({ mode, statuses = {}, workspaceId }: SettingsPage
   const detailPath = (plugin: PluginDefinition) => plugin.id === "koishi-satori" ? `${settingsRoot}/im`
     : plugin.id === "smtp-invitations" ? `${settingsRoot}/integration-email`
       : plugin.id === "webhook" ? `${settingsRoot}/integration-webhook` : null
-  const automationIntegrationPath = mode === "service" && workspaceId ? `/agent/automations/integrations?${new URLSearchParams({ workspace: workspaceId, returnTo: `${location.pathname}${location.search}${location.hash}` })}` : null
+  const automationIntegrationPath = mode === "service" && workspaceId ? agentUrl("/automations/integrations", { workspace: workspaceId, returnTo: `${location.pathname}${location.search}${location.hash}` }) : null
   const hasAutomationIntegration = (plugin: PluginDefinition) => plugin.id === "github" || plugin.id === "gitlab"
   const accountSummary = (plugin: PluginDefinition) => {
     const count = statuses[plugin.id]?.accountBindings

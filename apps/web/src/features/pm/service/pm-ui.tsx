@@ -12,6 +12,7 @@ import { usePmCommand, usePmService } from "./pm-service"
 import { usePmNoticeCenter } from "./pm-notice-center"
 import { LocalProjectCommandRecovery } from "./local-project-command-recovery"
 import { RadixSelect } from "@/components/ui/radix-select"
+import { projectCompletion, type ProjectProgress } from "./project-progress-model"
 
 // In-memory editor state is deliberately separate from authoritative Query data.
 // It survives view switches/remounts, and is partitioned by actor and workspace.
@@ -126,12 +127,8 @@ export function QueryNotice({ query, children, label }: { query: QueryState; chi
 export function issueRecord(entity: Entity): ControlledIssueRecord { return { id: entity.id, projectId: entity.projectId!, identifier: entity.id, title: string(entity.data.title), description: string(entity.data.description), stateId: string(entity.data.status), priorityId: string(entity.data.priority), assigneeIds: entity.data.assigneeId ? [string(entity.data.assigneeId)] : [], labelIds: [], startDate: string(entity.data.startDate) || null, dueDate: string(entity.data.dueDate) || null, revision: entity.version, version: String(entity.version), sourceRevision: Number(entity.data.contentRevision), moduleIds: [], cycleId: null, estimatePointId: null } }
 export const states = ["draft", "ready", "in_progress", "in_review", "done", "cancelled"]
 export function catalog(projects: Entity[], members: Member[] = []): ControlledIssueCatalog { return { states: states.map(id => ({ id, label: id, category: id === "done" ? "completed" : "started" })), priorities: ["low", "normal", "high", "urgent"].map(id => ({ id, label: id })), assignees: members.filter(member => !member.revokedAt).map(member => ({ id: member.userId, label: member.name })), labels: [], projects: projects.map(project => ({ id: project.id, label: string(project.data.name) })), modules: [], cycles: [], estimatePoints: [] } }
-export function projectRecord(entity: Entity, items?: Entity[], members: Member[] = []): ProjectCollectionRecord {
-  const scoped = items?.filter(item => item.projectId === entity.id)
+export function projectRecord(entity: Entity, progress: ProjectProgress, members: Member[] = []): ProjectCollectionRecord {
   const ownerId = string(entity.data.ownerId)
-  const total = scoped?.length ?? null
-  const closed = scoped?.filter(item => item.data.status === "done").length ?? null
-  const health = total ? Math.round(((closed ?? 0) / total) * 100) : null
   const start = string(entity.data.startDate) || null
   const due = string(entity.data.dueDate) || null
   const cycleWeeks = start && due ? Math.max(1, Math.round((Date.parse(due) - Date.parse(start)) / 604_800_000)) : null
@@ -141,9 +138,9 @@ export function projectRecord(entity: Entity, items?: Entity[], members: Member[
     owner: ownerId ? { id: ownerId, name: members.find(member => member.userId === ownerId)?.name ?? ownerId, role: null } : null,
     status: { value: string(entity.data.status), label: string(entity.data.status), tone: "neutral" },
     cycle: cycleValue ? { value: cycleValue, label: cycleValue } : null,
-    cycleWeeks, teamSize: null, health, dueDate: due, archived: !!entity.data.archivedAt,
+    cycleWeeks, teamSize: null, dueDate: due, archived: entity.data.archived === true || !!entity.data.archivedAt,
     artwork: null, starred: null, teamId: null, milestone: null,
-    taskCounts: scoped ? { closed: closed ?? 0, total: scoped.length } : null,
+    ...projectCompletion(progress, entity.id),
     updatedAt: entity.updatedAt && Number.isFinite(Date.parse(entity.updatedAt)) ? entity.updatedAt : null,
   }
 }

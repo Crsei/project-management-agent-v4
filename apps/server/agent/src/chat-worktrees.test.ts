@@ -371,3 +371,20 @@ test('live Session terminals and workspace terminals inside a worktree block tra
     assert.equal((await status.json()).terminal.status, 'running', 'refusal must not terminate the PTY');
   } finally { await stopTerminals(); }
 });
+
+test('create can pin an explicit PR head commit without moving the source checkout', async () => {
+  const thread = await session('pr-session');
+  const baseHead = (await git(root, 'rev-parse', 'HEAD')).trim();
+  await writeFile(path.join(root, 'pr.txt'), 'pr head\n');
+  await git(root, 'add', 'pr.txt');
+  await git(root, 'commit', '-m', 'pr head');
+  const sourceHead = (await git(root, 'rev-parse', 'HEAD')).trim();
+  assert.notEqual(sourceHead, baseHead);
+  const state = await createChatWorktree(thread, { revision: thread.revision, lifecycleRevision: 0 }, { baseSha: baseHead });
+  assert.ok(state.worktree);
+  assert.equal(state.worktree.baseSha, baseHead);
+  assert.equal(state.worktree.headSha, baseHead);
+  assert.equal(await readFile(path.join(state.worktree.directory, 'base.txt'), 'utf8'), 'base\n');
+  await assert.rejects(readFile(path.join(state.worktree.directory, 'pr.txt'), 'utf8'), { code: 'ENOENT' });
+  assert.equal((await git(root, 'rev-parse', 'HEAD')).trim(), sourceHead);
+});

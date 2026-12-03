@@ -38,7 +38,7 @@ pnpm services:status
 
 首次设置、自主注册、邀请建号及普通登录采用分步表单；已初始化实例可从登录页“注册账号”创建自己的账号，再创建工作区并完成可跳过的个人资料与 AI 配置引导。注册不会授予任何已有工作区权限，加入已有工作区仍需有效邀请或管理员明确授权。进度按账号保存，首页提供开始使用清单；升级前已有账号不强制进入引导，可从账号菜单重新打开。PM 登录不替代 Agent 访问验证。使用与升级步骤见[首次使用指南](docs/guides/getting-started.md#登录后首次使用引导)。
 
-默认 PM API `4194`、Agent API `4325`、Web 开发上游 `4326`、PostgreSQL `55444`；本项目使用独立数据库、卷和 Agent 数据。启动前核对端口、PID、工作目录，不接管其他服务。`services:status`/健康响应不证明 Provider、账号、邮件或外部接收器可用。
+默认 PM API `4194`、Agent API `4325`、PM Web 开发上游 `4326`、Agent Web 开发上游 `4327`、PostgreSQL `55444`；本项目使用独立数据库、卷和 Agent 数据。启动前核对端口、PID、工作目录，不接管其他服务。`services:status`/健康响应不证明 Provider、账号、邮件或外部接收器可用。
 
 开发使用 `pnpm dev:v4`；切换 built/dev 模式前先停止**本项目拥有的**服务。已有安装升级、存储绑定、账号/CLI、目录与完整备份均见[安装指南](docs/guides/getting-started.md)和[部署手册](deploy/README.md)。
 
@@ -65,19 +65,19 @@ pnpm services:status
 
 ## 架构与数据
 
-- `apps/server/pm`、`worker`、`agent` 与 `gateway`：PM API、后台处理、Agent 执行和同源网关；`apps/web` 是浏览器/桌面共用的唯一 Web 工程。
+- `apps/server/pm`、`worker`、`agent` 与 `gateway`：PM API、后台处理、Agent 执行和同源网关；`apps/web` 提供 `/pm` PM 界面，`apps/agent-web` 是独立 `/agent` Agent 应用（Chat、运行面板、设置、Usage、MCP 与终端）。
 - PM 核心对象与正式关系以 **Markdown 文件**为权威；PostgreSQL 保存账号、授权、PM 附加事实、审核/证据、审计、收据与事件；附件字节使用明确绑定的 Local/S3 存储。
 - **Agent SQLite** 保存 Chat、版本化 Agent／Team、业务 Run／委派及执行证据，与 PM PostgreSQL/Markdown 不是跨存储原子事务。可见 Session 删除与必要证据保留分离；旧非空数据库须经明确停写清单升级，不在启动时自动迁移。恢复历史不自动重绑目录、恢复原生执行或重放未知写入。缓存索引可重建，但权威核心、恢复台账、私有会话和历史附件不能当缓存删除；私有恢复 journal 与备份不是脱敏日志。
 - `packages/domain` / `application` 拥有业务规则；HTTP、Worker、Provider 工具和前端不能各自决定任务完成。
 - 每个目录的职责、入口、数据权威、测试和检查边界见[仓库地图](docs/architecture/repository-map.md)。
 
-详见[系统上下文](docs/architecture/context.md)、[模块契约](docs/architecture/module-contracts.md)、[数据所有权](docs/architecture/data-ownership.md)、[已采纳 Markdown ADR](docs/architecture/adr/0003-markdown-core.md)及[领域规范的当前/历史边界](docs/domain-design/README.md)。API 以[生成 OpenAPI](docs/contracts/openapi.yaml)和[客户端](packages/contracts/src/client.ts)为准，不固定宣传某一历史命令/路径数量。
+详见[系统上下文](docs/architecture/context.md)、[模块契约](docs/architecture/module-contracts.md)、[数据所有权](docs/architecture/data-ownership.md)、[已采纳 Markdown ADR](docs/architecture/adr/0003-markdown-core.md)及[领域规范的当前/历史边界](docs/domain-design/README.md)。前后端边界与接口分组见[PM API 总览](docs/architecture/pm-api.md)。API 以[生成 OpenAPI](docs/contracts/openapi.yaml)和[客户端](packages/contracts/src/client.ts)为准，不固定宣传某一历史命令/路径数量。
 
 ## 开发与验证
 
 贡献流程与检查命令见 [CONTRIBUTING.md](CONTRIBUTING.md)。隔离总入口为 `pnpm check:ci`（`node scripts/check-ci.mjs`，Linux + Docker + Bubblewrap），默认 `all` 依次覆盖 static/build/host/backend/agent；`host` 是 TypeScript 宿主构建与真实协议/扩展集成测试，当前 CLI 不接受旧 `rust` / `rust-network` 阶段。分阶段成功不是完整通过，真实外部 Skill 下载另行验收。根 `pnpm check` 包含文档、导入边界、许可/素材完整性、PM 合同与后端检查，但不含完整 Web/Agent/真实数据库回归；许可完整性通过不是正式发布授权。详细范围见[测试说明](tests/README.md)。仅文档检查使用 `pnpm check:docs`，不需要内部计划/本机证据文件。历史通过仅覆盖原提交与运行环境，不是当前发布验收证明。
 
-`pnpm check:turbo` 是共享的显式工程叶调度入口：默认六 lint，`--stage build` / `host-build` 保留原九个声明/完整类型/产品构建叶与独立 host，完整公共输入/输出可用时可缓存并恢复。默认 CI 复用调度，但文档/合同/边界/许可/来源门禁、真实夹具、完整回归与清理始终新鲜执行；`check-ci` 可用互斥 `--baseline` / `--cache-name NAME` 做相同完整范围对照。完整 agent/all 还须显式提供已认证固定 PUBLIC OpenHands source，不能把来源用例 skip 算成功。`--dry` 只看图；构建/恢复会写当前 checkout，运行中的实例须使用新的独立 worktree，不能覆盖 live dist。当前命令、linked-worktree 安全边界与 Actions trusted-only 本地 task-cache 见[开发指南](docs/guides/development.md#turbo-显式任务调度与本地-lint-缓存)；历史六 lint 提速不是当前全工程、完整 CI 或 hosted 成功证明。
+`pnpm check:turbo` 是共享的显式工程叶调度入口：默认七 lint，`--stage build` / `host-build` 保留原十一个声明/完整类型/产品构建叶与独立 host，完整公共输入/输出可用时可缓存并恢复。默认 CI 复用调度，但文档/合同/边界/许可/来源门禁、真实夹具、完整回归与清理始终新鲜执行；`check-ci` 可用互斥 `--baseline` / `--cache-name NAME` 做相同完整范围对照。完整 agent/all 还须显式提供已认证固定 PUBLIC OpenHands source，不能把来源用例 skip 算成功。`--dry` 只看图；构建/恢复会写当前 checkout，运行中的实例须使用新的独立 worktree，不能覆盖 live dist。当前命令、linked-worktree 安全边界与 Actions trusted-only 本地 task-cache 见[开发指南](docs/guides/development.md#turbo-显式任务调度与本地-lint-缓存)；历史六 lint 提速不是当前全工程、完整 CI 或 hosted 成功证明。
 
 本轮新 worktree 的 **16 工程叶**匹配实测每组 n=3，baseline/MISS/HIT 中位 **178.507 / 182.319 / 13.388 秒**（HIT 每次 16/16）；8 个输出根恢复 byte/mode 一致，恢复产物上的独立完整 Agent **1434/1434、0 skip**。这是本机工程反馈与独立回归证据，**不是完整 CI 提速**：默认 `all` 在 backend 的 MinIO Docker FROM 镜像域名 DNS 失败，未启动后端用例，该轮未运行 Agent。Actions 仅完成保守配置与本机真实 tar transport/native HIT 验证，未触发 hosted；真实 Provider、平台/生产及四项发行许可 blocker 仍未关闭。详细成功/失败与原始值属于内部记录，不随公开树分发。
 

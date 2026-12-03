@@ -127,3 +127,15 @@ test("the CLI's one reviewed desktop private-state edge stays exact", () => {
   assert.match(inspectImportBoundaries(importer, "import { other } from '../../apps/desktop/src/other.mjs';")[0], /packages-no-apps/);
   assert.match(inspectImportBoundaries("packages/pm-cli/other.ts", "import { readPrivateJson } from '../../apps/desktop/src/private-state.mjs';")[0], /packages-no-apps/);
 });
+
+test("agent web stays behind PM HTTP/MCP contracts", () => {
+  const importer = "apps/agent-web/src/pm/client.ts";
+  assert.deepEqual(inspectImportBoundaries(importer, "import type { Task } from '../../../../packages/pm-schema/index.ts';"), []);
+  assert.match(inspectImportBoundaries(importer, "import { taskSchema } from '../../../../packages/pm-schema/index.ts';")[0], /agent-web/);
+  assert.deepEqual(inspectImportBoundaries(importer, "import type { Dto } from '@contracts';"), []);
+  assert.deepEqual(inspectImportBoundaries(importer, "import { client } from '@contracts';"), []);
+  assert.match(inspectImportBoundaries(importer, "import { run } from '../../../../packages/application/src/kernel.ts';")[0], /agent-web/);
+  assert.match(inspectImportBoundaries(importer, "import { apiBase } from '../../../web/src/lib/api-base.ts';")[0], /agent-web/);
+  assert.match(inspectImportBoundaries(importer, "import { core } from '@pm-core';")[0], /agent-web/);
+  assert.match(inspectImportBoundaries("apps/web/src/routes.tsx", "import { App } from '../../agent-web/src/app.tsx';")[0], /agent-web-import/);
+});

@@ -8,17 +8,9 @@ export const chatDefaultSelectionSchema = z.object({
   interactionMode: interactionModeSchema.optional(),
 }).strict();
 export type ChatDefaultSelection = z.infer<typeof chatDefaultSelectionSchema>;
-export const chatDefaultsSchema = z.object({
-  revision: z.number().int().nonnegative(),
-  selection: chatDefaultSelectionSchema.nullable(),
-}).strict();
-export type ChatDefaults = z.infer<typeof chatDefaultsSchema>;
-export const chatDefaultsUpdateSchema = chatDefaultsSchema;
+/** New sessions copy the most recent valid thread selection once at creation. */
 export type ChatDefaultsResponse = {
-  defaults: ChatDefaults;
-  availability: { status: "unset" | "available" | "unavailable"; reason?: string };
-  /** Most recent valid thread selection; used only when the explicit default is unset. */
-  lastUsed?: ChatDefaultSelection | null;
+  selection: ChatDefaultSelection | null;
 };
 
 /** An unset conversation is configurable, but cannot send until a pair is saved. */

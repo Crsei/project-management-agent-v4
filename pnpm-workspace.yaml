@@ -4,6 +4,7 @@ packages:
   - apps/server/pm
   - apps/server/cc-switch-host
   - apps/web
+  - apps/agent-web
   - apps/marketing
   - packages/*
   - vendor/*

@@ -18,7 +18,14 @@ const contentTypes: Record<string, string> = {
   '.wasm': 'application/wasm',
 };
 
-type GatewayOptions = { pmUrl?: string; agentUrl?: string; webDevUrl?: string; webDist?: string };
+type GatewayOptions = {
+  pmUrl?: string;
+  agentUrl?: string;
+  webDevUrl?: string;
+  webDist?: string;
+  agentWebDevUrl?: string;
+  agentWebDist?: string;
+};
 type Destination = { target: URL; path: string };
 
 function upstream(value: string): URL {
@@ -29,12 +36,45 @@ function upstream(value: string): URL {
   return url;
 }
 
+/** PM's shared-origin mount. The prefix aliases this gateway's root. */
+const PM_API_PREFIX = '/pm-api';
+const PM_WEB_PREFIX = '/pm';
+const AGENT_WEB_PREFIX = '/agent';
+
+function privatePmPath(pathname: string): boolean {
+  return pathname === '/api/v1/internal' || pathname.startsWith('/api/v1/internal/');
+}
+
+/**
+ * The Agent UI moved from `/pm/agent/*` to the extracted `/agent/*` application.
+ * Keep old bookmarks, notifications and PM links reachable for one release.
+ * Only GET/HEAD links move; a write is never replayed to the static app.
+ */
+function agentWebRedirect(target: string): string | null {
+  if (!target.startsWith('/') || target.startsWith('//')) return null;
+  const queryIndex = target.indexOf('?');
+  const rawPath = queryIndex < 0 ? target : target.slice(0, queryIndex);
+  if (/%2f|%5c/i.test(rawPath)) return null;
+  let pathname: string;
+  try { pathname = decodeURIComponent(rawPath); } catch { return null; }
+  if (pathname === '/pm/connect-agent' || pathname === '/connect-agent') return `/agent/connect-agent${queryIndex < 0 ? '' : target.slice(queryIndex)}`;
+  if (pathname !== '/pm/agent' && !pathname.startsWith('/pm/agent/')) return null;
+  return `${AGENT_WEB_PREFIX}${pathname.slice('/pm/agent'.length)}${queryIndex < 0 ? '' : target.slice(queryIndex)}`;
+}
+
 export function createGateway(options: GatewayOptions = {}) {
   const pm = upstream(options.pmUrl ?? process.env.PM_URL ?? 'http://127.0.0.1:4194');
   const agent = upstream(options.agentUrl ?? process.env.AGENT_URL ?? 'http://127.0.0.1:4325');
   const devValue = options.webDevUrl ?? process.env.WEB_DEV_URL;
   const dev = devValue ? upstream(devValue) : undefined;
+  const agentDevValue = options.agentWebDevUrl ?? process.env.AGENT_WEB_DEV_URL;
+  // A single-Vite checkout keeps serving `/agent` from the PM dev server until
+  // the extracted application has its own dev role.
+  const agentDev = agentDevValue ? upstream(agentDevValue) : dev;
   const webDist = path.resolve(options.webDist ?? process.env.WEB_DIST ?? path.join(repositoryRoot, 'apps/web/dist'));
+  const agentWebDist = path.resolve(options.agentWebDist ?? process.env.AGENT_WEB_DIST ?? path.join(repositoryRoot, 'apps/agent-web/dist'));
+  // A missing extracted build falls back to the PM dist for the rollback window.
+  const agentWebDistReady = stat(path.join(agentWebDist, 'index.html')).then(info => info.isFile()).catch(() => false);
 
   function route(url: string): Destination | null | undefined {
     if (!url.startsWith('/') || url.startsWith('//')) throw new Error('Invalid request target');
@@ -42,7 +82,22 @@ export function createGateway(options: GatewayOptions = {}) {
     if (/%2f|%5c/i.test(rawPath)) throw new Error('Encoded path separator');
     const pathname = decodeURIComponent(new URL(url, 'http://gateway.invalid').pathname);
     // Service-authenticated reconciliation is private even when its path is percent-encoded.
-    if (pathname === '/api/v1/internal' || pathname.startsWith('/api/v1/internal/')) return null;
+    if (privatePmPath(pathname)) return null;
+    // Standalone PM binaries call the raw API; the same-origin web mount reaches
+    // the same gateway through `/pm-api`, so `/pm-api/api/...` and
+    // `/pm-api/agent/api/...` are the prefixed forms of the routes below.
+    if (pathname === PM_API_PREFIX || pathname.startsWith(`${PM_API_PREFIX}/`)) {
+      if (!rawPath.startsWith(PM_API_PREFIX)) throw new Error('Invalid PM API path');
+      const inner = pathname.slice(PM_API_PREFIX.length) || '/';
+      if (privatePmPath(inner)) return null;
+      if (inner === '/agent/api' || inner.startsWith('/agent/api/')) {
+        return { target: agent, path: url.slice(PM_API_PREFIX.length + '/agent'.length) };
+      }
+      if (inner === '/api' || inner.startsWith('/api/') || inner === '/health' || inner.startsWith('/health/') || inner === '/openapi.json') {
+        return { target: pm, path: url.slice(PM_API_PREFIX.length) };
+      }
+      return null;
+    }
     // Only the external MCP protocol and OAuth discovery/handshake are public.
     // Grant introspection stays on the private service transport, never this gateway.
     if (pathname === '/mcp' ||
@@ -58,6 +113,11 @@ export function createGateway(options: GatewayOptions = {}) {
     }
     if (pathname === '/api' || pathname.startsWith('/api/') || pathname === '/health' || pathname.startsWith('/health/') || pathname === '/openapi.json') {
       return { target: pm, path: url };
+    }
+    // `/agent/api` was handled above; the rest of the mount belongs to Agent Web.
+    if (pathname === AGENT_WEB_PREFIX || pathname.startsWith(`${AGENT_WEB_PREFIX}/`)) {
+      if (!rawPath.startsWith(`${AGENT_WEB_PREFIX}/`) && rawPath !== AGENT_WEB_PREFIX) throw new Error('Invalid agent web path');
+      return agentDev ? { target: agentDev, path: url } : undefined;
     }
     return dev ? { target: dev, path: url } : undefined;
   }
@@ -86,17 +146,25 @@ export function createGateway(options: GatewayOptions = {}) {
     try { pathname = decodeURIComponent(new URL(req.url ?? '/', 'http://gateway.invalid').pathname); }
     catch { res.writeHead(400).end(); return; }
     if (pathname.includes('\0') || pathname.includes('\\')) { res.writeHead(400).end(); return; }
-    const filename = path.resolve(webDist, `.${pathname}`);
-    if (filename !== webDist && !filename.startsWith(webDist + path.sep)) { res.writeHead(403).end(); return; }
+    // Two builds share this origin. `/agent/*` is the extracted Agent Web app;
+    // `/pm/*` and legacy root routes stay on PM. A missing Agent build falls back
+    // to PM for one release so `/agent` can be rolled back without a new gateway.
+    const agentWeb = pathname === AGENT_WEB_PREFIX || pathname.startsWith(`${AGENT_WEB_PREFIX}/`);
+    const webPath = agentWeb
+      ? pathname === AGENT_WEB_PREFIX ? '/' : pathname.slice(AGENT_WEB_PREFIX.length)
+      : pathname === PM_WEB_PREFIX ? '/' : pathname.startsWith(`${PM_WEB_PREFIX}/`) ? pathname.slice(PM_WEB_PREFIX.length) : pathname;
+    const dist = agentWeb && await agentWebDistReady ? agentWebDist : webDist;
+    const filename = path.resolve(dist, `.${webPath}`);
+    if (filename !== dist && !filename.startsWith(dist + path.sep)) { res.writeHead(403).end(); return; }
     let file = filename;
     let info = await stat(file).catch(() => undefined);
     if (!info?.isFile()) {
       // Missing assets are errors, not successful HTML responses.
-      const applicationRoute = pathname === '/pm' || pathname.startsWith('/pm/') || pathname === '/agent' || pathname.startsWith('/agent/');
-      if ((!applicationRoute && path.extname(pathname)) || pathname.startsWith('/assets/') || pathname.startsWith('/fixtures/')) {
+      const applicationRoute = webPath === '/';
+      if ((!applicationRoute && path.extname(webPath)) || webPath.startsWith('/assets/') || webPath.startsWith('/fixtures/')) {
         res.writeHead(404).end(); return;
       }
-      file = path.join(webDist, 'index.html');
+      file = path.join(dist, 'index.html');
       info = await stat(file).catch(() => undefined);
     }
     if (!info?.isFile()) { res.writeHead(404).end(); return; }
@@ -104,12 +172,22 @@ export function createGateway(options: GatewayOptions = {}) {
       'content-type': contentTypes[path.extname(file).toLowerCase()] ?? 'application/octet-stream',
       'content-length': info.size,
       'x-content-type-options': 'nosniff',
-      'cache-control': pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+      'cache-control': webPath.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
     };
-    if (pathname === '/connect-agent' || pathname === '/pm/account' || pathname.startsWith('/pm/account/')) {
+    // Same-origin framing is allowed for the app surface; credential and recovery
+    // pages must be top-level. Only frame-ancestors is sent on the app so the rest
+    // of the application's CSP stays unset.
+    const sensitive = pathname === '/connect-agent' || pathname === '/agent/connect-agent' || pathname === '/pm/connect-agent'
+      || pathname === '/pm/account' || pathname.startsWith('/pm/account/')
+      || pathname === '/pm/invitations/accept';
+    if (path.extname(file).toLowerCase() === '.html') {
+      headers['content-security-policy'] = sensitive
+        ? "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+        : "frame-ancestors 'self'";
+    }
+    if (sensitive) {
       headers['cache-control'] = 'no-store';
       headers['referrer-policy'] = 'no-referrer';
-      headers['content-security-policy'] = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
     }
     res.writeHead(200, headers);
     if (req.method === 'HEAD') { res.end(); return; }
@@ -120,6 +198,8 @@ export function createGateway(options: GatewayOptions = {}) {
 
   const server = http.createServer((req, res) => {
     try {
+      const redirect = req.method === 'GET' || req.method === 'HEAD' ? agentWebRedirect(req.url ?? '/') : null;
+      if (redirect) { res.writeHead(308, { location: redirect, 'cache-control': 'no-store' }).end(); return; }
       const destination = route(req.url ?? '/');
       if (destination === null) res.writeHead(404, { 'cache-control': 'no-store' }).end();
       else if (destination) proxy(req, res, destination.target, destination.path);

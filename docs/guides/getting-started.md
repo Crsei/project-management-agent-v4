@@ -22,7 +22,7 @@ pnpm services:start
 pnpm services:status
 ```
 
-默认公共入口 `http://127.0.0.1:3224/pm`（同端口的 `http://localhost:3224/pm` 等价，便于端口转发访问）；PM API `4194`、Agent API `4325`、Web 开发上游 `4326`、PostgreSQL `55444`。数据库 Compose 名称 `project-management-agent-v4-backend`，应用 Compose 名称 `project-management-agent-v4-app`。不要连接来源副本的端口/卷。
+默认公共入口 `http://127.0.0.1:3224/pm`（同端口的 `http://localhost:3224/pm` 等价，便于端口转发访问）；PM API `4194`、Agent API `4325`、PM Web 开发上游 `4326`、Agent Web 开发上游 `4327`、PostgreSQL `55444`。数据库 Compose 名称 `project-management-agent-v4-backend`，应用 Compose 名称 `project-management-agent-v4-app`。不要连接来源副本的端口/卷。
 
 `pnpm bootstrap` 只为尚无账号和工作区的实例准备一次性设置令牌 `.local/setup-token`（0600），不再创建默认账号或明文密码文件。启动后打开 `/pm`，依次填写姓名与邮箱、密码、工作区名称，最后输入部署管理员提供的令牌并确认；成功后选择工作区进入首次使用引导。令牌不得进入日志、URL 或前端配置；其目录及祖先路径必须安全，特殊挂载环境的私有工作目录操作见[部署手册](../../deploy/README.md#首次设置令牌与恢复)。
 
@@ -39,12 +39,12 @@ pnpm services:status
 `setup:local` 生成并保留已有 0600 的 `.env`、`.env.worker`、`.env.agent`，只为新 v4 生成数据库密码；不会复制秘密或导入 `~/.codex`、`~/.claude`、`~/.gemini`。PM Markdown、附件、可信目录配置、Agent SQLite 和应用管理的运行时 / 账号状态在本仓 `.local/` 下；原生 CLI Home 不再强制迁入其中。Worker 只取得自身角色配置；Agent 继承启动环境并叠加 `.env.agent`，原生子进程仍排除 PM / 数据库等应用私有变量。首次存储绑定不能因目录存在而省略；已有数据不能执行上面的 `--new`。
 
 
-`services:start` 启动 PM API、Worker、Agent API 与托管统一 Web 产物的公共网关；`services:status` 报告进程与 HTTP 可达性，**不把 HTTP 就绪当 Provider/CLI 执行通过**。`services:stop` 只向记录中的 PID、启动时间、工作目录和允许入口均匹配的本仓进程发送 SIGTERM，不删除数据库、不按端口杀进程。日志为 `.local/logs/`。
+`services:start` 启动 PM API、Worker、Agent API 与托管 PM/Agent 两份 Web 产物的公共网关；`services:status` 报告进程与 HTTP 可达性，**不把 HTTP 就绪当 Provider/CLI 执行通过**。`services:stop` 只向记录中的 PID、启动时间、工作目录和允许入口均匹配的本仓进程发送 SIGTERM，不删除数据库、不按端口杀进程。日志为 `.local/logs/`。
 
 宿主 inotify 限额不足时使用 `CHOKIDAR_USEPOLLING=true pnpm services:start` 或 `CHOKIDAR_USEPOLLING=true pnpm dev:v4`；服务管理器不会给已运行进程更新环境。健康检查不能替代真实工作区目录读取。
 
 ```bash
-pnpm dev:v4          # 统一 Web HMR；后端改动后重启
+pnpm dev:v4          # PM 与 Agent Web HMR；后端改动后重启
 pnpm services:status
 # Ctrl-C 只停止本次 dev:v4 启动的自身进程
 pnpm services:stop   # 停止本仓管理器记录的自身进程，切换 built/dev 模式前执行

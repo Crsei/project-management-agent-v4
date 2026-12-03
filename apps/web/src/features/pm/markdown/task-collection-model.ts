@@ -2,6 +2,8 @@ import { statusCategory, workflowFor, type FileRecord, type ProtocolConfiguratio
 
 export const taskScopes = ['all', 'mine', 'important'] as const;
 export type TaskScope = typeof taskScopes[number];
+export const completedWindows = ['24h', '7d', 'all'] as const;
+export type CompletedWindow = typeof completedWindows[number];
 export type TaskScopeCounts = Record<TaskScope, number | null>;
 export interface TaskGroup { id: string; files: FileRecord[]; due?: string; label?: string; category?: WorkflowDefinition['states'][number]['category'] }
 export interface TaskCollection { files: FileRecord[]; open: FileRecord[]; completed: FileRecord[]; canceled: FileRecord[]; groups: TaskGroup[] }
@@ -77,8 +79,19 @@ export function filterTaskCollectionAttention(collection: TaskCollection, pendin
 }
 
 /** A pending-only board must include completed items without changing the normal display preference. */
-export function taskBoardFiles(collection: TaskCollection, showCompleted: boolean, pendingOnly: boolean): FileRecord[] {
-  return showCompleted || pendingOnly ? collection.files : [...collection.open, ...collection.canceled];
+export function taskBoardFiles(collection: TaskCollection, showCompleted: boolean, pendingOnly: boolean, completedWindow: CompletedWindow = '24h', now = Date.now()): FileRecord[] {
+  const completed = new Set(collection.completed.map(file => file.id));
+  const windowMs = completedWindow === '24h' ? 86_400_000 : completedWindow === '7d' ? 604_800_000 : 0;
+  return collection.files.filter(file => {
+    if (!completed.has(file.id)) return true;
+    if (pendingOnly) return true;
+    if (!showCompleted) return false;
+    if (!windowMs) return true;
+    const stamp = file.entity['x-pm-updated-at'] ?? file.entity['x-pm-created-at'];
+    if (typeof stamp !== 'string' || !stamp) return true;
+    const time = Date.parse(stamp);
+    return !Number.isFinite(time) || time >= now - windowMs;
+  });
 }
 
 /** Only local paths within the workspace or project root may be used after create/back. */

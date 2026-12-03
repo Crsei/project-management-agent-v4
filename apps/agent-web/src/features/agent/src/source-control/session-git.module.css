@@ -1,0 +1,302 @@
+.chipRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 2px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: 11px;
+  line-height: 16px;
+  cursor: pointer;
+}
+
+.chip:hover,
+.chip:focus-visible {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.chip svg {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+.chipBranch {
+  min-width: 0;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--foreground);
+  font-family: var(--font-ibm-plex-mono, ui-monospace, monospace);
+}
+
+.chipMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.chipDirty {
+  flex-shrink: 0;
+  color: var(--warning, var(--foreground));
+}
+
+.chipSpinner {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  animation: session-git-spin 0.9s linear infinite;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-muted, var(--muted));
+}
+
+.cardHeader {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  min-width: 0;
+}
+
+.cardIcon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--brand);
+}
+
+.cardIcon svg {
+  width: 13px;
+  height: 13px;
+}
+
+.cardIdentity {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cardIdentity strong,
+.cardIdentity span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardIdentity strong {
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.cardIdentity span {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.cardRefresh {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+
+.cardRefresh:hover:not(:disabled) {
+  background: var(--surface);
+  color: var(--foreground);
+}
+
+.cardRefresh:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.cardRefresh svg {
+  width: 13px;
+  height: 13px;
+}
+
+.cardFacts {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+}
+
+.cardFacts > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cardFacts dt {
+  flex: 0 0 auto;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 15px;
+}
+
+.cardFacts dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  line-height: 15px;
+  text-align: right;
+}
+
+.cardFacts code {
+  font-family: var(--font-ibm-plex-mono, ui-monospace, monospace);
+  font-size: 11px;
+}
+
+.cardError {
+  margin: 0;
+  color: var(--warning, var(--muted-foreground));
+  font-size: 11px;
+  line-height: 15px;
+}
+
+.cardAction {
+  align-self: flex-start;
+  min-height: 26px;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  line-height: 16px;
+  cursor: pointer;
+}
+
+.cardAction:hover {
+  background: var(--surface);
+}
+
+@keyframes session-git-spin {
+  to { transform: rotate(360deg); }
+}
+
+.headerCard {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 230px;
+  min-height: 32px;
+  padding: 3px 7px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.headerCard:hover,
+.headerCard:focus-visible {
+  background: var(--muted);
+}
+
+.headerIcon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--surface-muted, var(--muted));
+  color: var(--brand);
+}
+
+.headerIcon svg {
+  width: 13px;
+  height: 13px;
+}
+
+.headerText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.headerText strong,
+.headerText span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.headerText strong {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+}
+
+.headerText span {
+  color: var(--muted-foreground);
+  font-size: 10px;
+  line-height: 13px;
+}
+
+.headerText code {
+  font-family: var(--font-ibm-plex-mono, ui-monospace, monospace);
+  font-size: 10px;
+}
+
+@media (max-width: 900px) {
+  .headerCard {
+    max-width: 150px;
+  }
+  .headerText strong {
+    display: none;
+  }
+}

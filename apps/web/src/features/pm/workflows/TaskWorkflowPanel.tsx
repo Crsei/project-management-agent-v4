@@ -4,7 +4,7 @@ import { WorkspaceClientError } from '@agent-workspace/client-runtime';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuTrigger } from '@/components/ui/context-menu';
 import type { ProviderInstance, ProvidersResponse } from '@agent-workspace/contracts/provider';
-import { workspaceClient } from '@agent/src/network';
+import { workspaceClient } from '@/lib/agent-client';
 import type { DeliveryScope, TaskCodeDelivery } from '../../../../../../packages/contracts/src/task-code-delivery';
 import { workflowProblems, workflowTaskRevision, type WorkflowDefinition, type WorkflowGraph, type WorkflowRun, type WorkflowStart } from '../../../../../../packages/contracts/src/task-workflow';
 import { usePmAgentPanel } from '../agent/agent-panel-context';
@@ -14,7 +14,7 @@ import { DeliveryOverview } from './DeliveryOverview';
 import { providerReadinessHint, deliveryTaskStatusLabel, workflowNodeMessage } from './workflow-presentation';
 import { RadixSelect } from "@/components/ui/radix-select"
 import { executionSelectionSchema, type ExecutionSelection } from '@agent-workspace/contracts/chat';
-import { ExecutionSelectionField } from '@agent/src/pm/execution-workspace';
+import { ExecutionSelectionField } from '@/features/pm/agent/execution-workspace';
 import { TaskExecutionBriefPanel } from '../markdown/TaskExecutionBriefPanel';
 import { guidanceReadFailure } from '../markdown/task-brief-presentation';
 

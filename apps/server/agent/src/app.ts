@@ -4,6 +4,7 @@ import { taskDeliveryRoutes } from "./task-delivery/index.ts";
 import { Hono } from "hono";
 import { chatRoutes } from "./chat.ts";
 import { inspectorRoutes } from "./inspector/index.ts";
+import { sourceControlRoutes } from "./source-control/index.ts";
 import { providerRoutes } from "./providers/routes.ts";
 import { workspaceRoutes } from "./workspace.ts";
 import { agentWorkspaceRoutes, internalAgentWorkspaceRoutes } from "./agent-workspace-routes.ts";
@@ -65,5 +66,6 @@ export const app = new Hono()
   .route("/api", providerRoutes)
   .route("/api", settingsRoutes)
   .route("/api", diagnosticsRoutes)
+  .route("/api", sourceControlRoutes)
   .route("/api", inspectorRoutes)
   .route("/api", usageRoutes);

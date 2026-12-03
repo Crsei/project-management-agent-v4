@@ -194,11 +194,43 @@ export type RemoteThread = {
   createdAt: string;
   updatedAt: string;
   settings: RemoteSettings;
-  defaultsRevision?: number;
   lastMessageAt?: string;
   /** Public thread list signal; absent on older callers. */
   messageCount?: number;
+  /** Content-free per-Provider native binding summary; never exposes session IDs. */
+  providerBindings?: ProviderBindingSummary[];
 };
+
+const classificationText = z.string().trim().min(1).max(200);
+const classificationTags = z.array(z.string().trim().min(1).max(100)).max(50);
+const classificationTopics = z.array(z.string().trim().min(1).max(300)).max(100);
+
+/** Display/filter metadata only; it never grants PM authority or confirms work. */
+export const sessionClassificationSchema = z.object({
+  creator: classificationText.optional(),
+  waitingFor: classificationText.optional(),
+  stage: classificationText.optional(),
+  tags: classificationTags.optional(),
+  topics: classificationTopics.optional(),
+});
+export type SessionClassification = z.infer<typeof sessionClassificationSchema>;
+
+export const sessionClassificationUpdateSchema = z.strictObject({
+  revision: z.number().int().nonnegative(),
+  creator: classificationText.nullable().optional(),
+  waitingFor: classificationText.nullable().optional(),
+  stage: classificationText.nullable().optional(),
+  tags: classificationTags.nullable().optional(),
+  topics: classificationTopics.nullable().optional(),
+}).refine(value => Object.keys(value).some(key => key !== "revision"), {
+  message: "Specify at least one Session classification change.",
+});
+
+export function readSessionClassification(custom: Record<string, unknown> | undefined): SessionClassification {
+  const parsed = sessionClassificationSchema.safeParse(custom?.pmClassification);
+  return parsed.success ? parsed.data : {};
+}
+
 /** Content-free exact-generation control-plane view; never a PM visibility projection. */
 export const chatGenerationLifecycleSchema = z.strictObject({
   id: z.string().min(1).max(256),
@@ -231,6 +263,8 @@ export type ChatGenerationView = {
   continuationOf?: string;
   continuationId?: string;
   handoff?: { mode: "native" | "native-fork" | "portable"; reason: string };
+  /** Content-free provider handoff summary; raw history stays server-owned. */
+  contextHandoff?: ContextHandoffSummary;
   /** Resolved IDs, titles, revisions and short reasons only; never PM bodies or credentials. */
   pmReferences?: PmReferenceResolution[];
 };
@@ -300,3 +334,36 @@ export type ThreadActionCapabilities = {
   /** Conversation rewind never rolls back PM mutations or filesystem changes. */
   rewindEffects: "conversation-only";
 };
+
+/** Public, content-free provider binding state. Native session IDs stay server-owned. */
+export const providerBindingStatusSchema = z.enum(["ready", "error", "closed"]);
+export type ProviderBindingStatus = z.infer<typeof providerBindingStatusSchema>;
+export const providerBindingSummarySchema = z.object({
+  providerInstanceId: z.string().trim().min(1).max(256),
+  model: z.string().trim().min(1).max(256),
+  driver: z.string().trim().min(1).max(64),
+  instanceRevision: z.number().int().nonnegative(),
+  status: providerBindingStatusSchema,
+  lastGenerationId: z.string().min(1).max(256).optional(),
+  lastUsedAt: z.string().optional(),
+}).strict();
+export type ProviderBindingSummary = z.infer<typeof providerBindingSummarySchema>;
+
+/** Mirrors t3code's provider handoff strategies; no raw history in this public view. */
+export const contextHandoffStrategySchema = z.enum([
+  "delta_since_target_last_seen",
+  "full_thread_summary",
+]);
+export type ContextHandoffStrategy = z.infer<typeof contextHandoffStrategySchema>;
+export const contextHandoffDeliverySchema = z.enum(["pending", "inline", "injected", "failed"]);
+export type ContextHandoffDeliveryStatus = z.infer<typeof contextHandoffDeliverySchema>;
+export const contextHandoffSummarySchema = z.object({
+  id: z.string().min(1).max(256),
+  strategy: contextHandoffStrategySchema,
+  fromProviderInstanceId: z.string().trim().min(1).max(256),
+  toProviderInstanceId: z.string().trim().min(1).max(256),
+  coveredGenerationCount: z.number().int().nonnegative(),
+  omittedItems: z.number().int().nonnegative(),
+  delivery: contextHandoffDeliverySchema.optional(),
+}).strict();
+export type ContextHandoffSummary = z.infer<typeof contextHandoffSummarySchema>;

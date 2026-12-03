@@ -23,11 +23,15 @@ function close(server: http.Server) {
   return promise;
 }
 
-test('gateway preserves API paths, headers, streaming and unified static fallback', async t => {
+test('gateway preserves API paths, headers, streaming and serves both static builds', async t => {
   const directory = await mkdtemp(path.join(tmpdir(), 'pm-gateway-'));
   await mkdir(path.join(directory, 'assets'));
   await writeFile(path.join(directory, 'index.html'), '<title>unified web</title>');
   await writeFile(path.join(directory, 'assets', 'app.js'), 'asset');
+  const agentDirectory = await mkdtemp(path.join(tmpdir(), 'pm-agent-gateway-'));
+  await mkdir(path.join(agentDirectory, 'assets'));
+  await writeFile(path.join(agentDirectory, 'index.html'), '<title>agent web</title>');
+  await writeFile(path.join(agentDirectory, 'assets', 'agent.js'), 'agent asset');
   const requests: { path: string | undefined; host: string | undefined; origin: string | undefined; cookie: string | undefined }[] = [];
   const streamResponse: { current?: http.ServerResponse } = {};
   const pm = http.createServer((req, res) => {
@@ -44,23 +48,65 @@ test('gateway preserves API paths, headers, streaming and unified static fallbac
   });
   const pmUrl = await listen(pm);
   const agentUrl = await listen(agent);
-  const gateway = createGateway({ pmUrl, agentUrl, webDist: directory });
+  const gateway = createGateway({ pmUrl, agentUrl, webDist: directory, agentWebDist: agentDirectory });
   const url = await listen(gateway);
-  t.after(async () => { await close(gateway); await close(pm); await close(agent); await rm(directory, { recursive: true, force: true }); });
-  for (const route of ['/pm/project/example', '/agent/thread/example']) {
-    assert.match(await (await fetch(url + route)).text(), /unified web/);
-  }
-  assert.equal(await (await fetch(url + '/assets/app.js')).text(), 'asset');
+  t.after(async () => {
+    await close(gateway); await close(pm); await close(agent);
+    await rm(directory, { recursive: true, force: true });
+    await rm(agentDirectory, { recursive: true, force: true });
+  });
+  assert.match(await (await fetch(url + '/pm/project/example')).text(), /unified web/);
+  assert.match(await (await fetch(url + '/agent/workspace')).text(), /agent web/);
+  assert.match(await (await fetch(url + '/agent/')).text(), /agent web/);
+  const legacyPage = await fetch(url + '/pm/agent/thread/example', { redirect: 'manual' });
+  assert.equal(legacyPage.status, 308);
+  assert.equal(legacyPage.headers.get('location'), '/agent/thread/example');
+  assert.equal(legacyPage.headers.get('cache-control'), 'no-store');
+  const legacyQuery = await fetch(url + '/pm/agent/runs?view=business&taskId=T-1', { redirect: 'manual' });
+  assert.equal(legacyQuery.status, 308);
+  assert.equal(legacyQuery.headers.get('location'), '/agent/runs?view=business&taskId=T-1');
+  const legacyRoot = await fetch(url + '/pm/agent', { redirect: 'manual' });
+  assert.equal(legacyRoot.status, 308);
+  assert.equal(legacyRoot.headers.get('location'), '/agent');
+  const legacyConsent = await fetch(url + '/pm/connect-agent?client=abc', { redirect: 'manual' });
+  assert.equal(legacyConsent.status, 308);
+  assert.equal(legacyConsent.headers.get('location'), '/agent/connect-agent?client=abc');
+  const legacyPost = await fetch(url + '/pm/agent/thread/example', { method: 'POST', body: 'private', redirect: 'manual' });
+  assert.equal(legacyPost.status, 405);
+  assert.equal(await (await fetch(url + '/pm/assets/app.js')).text(), 'asset');
+  assert.equal(await (await fetch(url + '/agent/assets/agent.js')).text(), 'agent asset');
+  assert.equal((await fetch(url + '/pm/assets/missing.js')).status, 404);
+  assert.equal((await fetch(url + '/agent/assets/missing.js')).status, 404);
   assert.equal((await fetch(url + '/assets/missing.js')).status, 404);
+  assert.equal((await fetch(url + '/agent/..%2f..%2fsecret')).status, 400);
+  const appPage = await fetch(url + '/pm/project/example');
+  assert.equal(appPage.headers.get('content-security-policy'), "frame-ancestors 'self'");
+  const agentPage = await fetch(url + '/agent/workspace');
+  assert.equal(agentPage.headers.get('content-security-policy'), "frame-ancestors 'self'");
+  const agentConsent = await fetch(url + '/agent/connect-agent');
+  assert.equal(agentConsent.headers.get('cache-control'), 'no-store');
+  assert.match(agentConsent.headers.get('content-security-policy') ?? '', /frame-ancestors 'none'/);
   const account = await fetch(url + '/pm/account/recovery');
   assert.equal(account.headers.get('cache-control'), 'no-store');
   assert.equal(account.headers.get('referrer-policy'), 'no-referrer');
+  assert.match(account.headers.get('content-security-policy') ?? '', /frame-ancestors 'none'/);
   const response = await fetch(url + '/agent/api/missing?x=1', { headers: { origin: url, cookie: 'pm_v4_session=sample' } });
   assert.equal(response.status, 404);
   assert.equal(await response.text(), '{"agent":false}');
   assert.deepEqual(requests.at(-1), { path: '/api/missing?x=1', host: new URL(url).host, origin: url, cookie: 'pm_v4_session=sample' });
+  const prefixedAgent = await fetch(url + '/pm-api/agent/api/missing?x=1', { headers: { origin: url, cookie: 'pm_v4_session=prefixed' } });
+  assert.equal(prefixedAgent.status, 404);
+  assert.deepEqual(requests.at(-1), { path: '/api/missing?x=1', host: new URL(url).host, origin: url, cookie: 'pm_v4_session=prefixed' });
+  const prefixedPm = await fetch(url + '/pm-api/api/v1/missing?x=1', { headers: { origin: url, cookie: 'pm_v4_session=prefixed' } });
+  assert.equal(prefixedPm.status, 404);
+  assert.deepEqual(requests.at(-1), { path: '/api/v1/missing?x=1', host: new URL(url).host, origin: url, cookie: 'pm_v4_session=prefixed' });
+  assert.equal((await fetch(url + '/pm-api/unknown')).status, 404);
   assert.equal((await fetch(url + '/api/v1/missing')).status, 404);
   assert.equal((await fetch(url + '/health/ready')).status, 404);
+  for (const route of ['/mcp', '/oauth/mcp/authorize?client_id=fixture', '/.well-known/oauth-authorization-server', '/.well-known/oauth-protected-resource/mcp']) {
+    await fetch(url + route);
+    assert.equal(requests.at(-1)?.path, route, route);
+  }
   const stream = await fetch(url + '/api/v1/events');
   assert.equal(stream.headers.get('content-type'), 'text/event-stream');
   const reader = stream.body!.getReader();
@@ -89,6 +135,9 @@ test('gateway denies private PM proof paths before proxying bodies, credentials 
     '/api/v1/internal', '/api/v1/internal/', '/api/v1/internal/agent-tools/reconcile?operationId=secret',
     '/api/v1/%69nternal/agent-tools/reconcile', '/api/v1/in%74ernal/agent-tools/reconcile',
     '/api/v1/public/../internal/agent-tools/reconcile',
+    '/pm-api/api/v1/internal', '/pm-api/api/v1/internal/', '/pm-api/api/v1/internal/agent-tools/reconcile?operationId=secret',
+    '/pm-api/api/v1/%69nternal/agent-tools/reconcile', '/pm-api/api/v1/in%74ernal/agent-tools/reconcile',
+    '/pm-api/api/v1/public/../internal/agent-tools/reconcile',
   ]) {
     const response = await fetch(url + route, { method: 'POST',
       headers: { authorization: 'Bearer private-service-proof', cookie: 'pm_v4_session=private', 'content-type': 'application/json' },
@@ -129,12 +178,16 @@ test('gateway forwards WebSocket upgrades and Vite dev traffic without changing 
     socket.end();
   });
   const dev = http.createServer((req, res) => res.end(`vite:${req.url}`));
+  const agentDev = http.createServer((req, res) => res.end(`agent-vite:${req.url}`));
   const agentUrl = await listen(agent);
   const devUrl = await listen(dev);
-  const gateway = createGateway({ agentUrl, webDevUrl: devUrl });
+  const agentDevUrl = await listen(agentDev);
+  const gateway = createGateway({ agentUrl, webDevUrl: devUrl, agentWebDevUrl: agentDevUrl });
   const url = await listen(gateway);
-  t.after(async () => { await close(gateway); await close(agent); await close(dev); });
-  assert.equal(await (await fetch(url + '/agent/deep-link')).text(), 'vite:/agent/deep-link');
+  t.after(async () => { await close(gateway); await close(agent); await close(dev); await close(agentDev); });
+  assert.equal(await (await fetch(url + '/agent/deep-link')).text(), 'agent-vite:/agent/deep-link');
+  assert.equal(await (await fetch(url + '/pm/project/example')).text(), 'vite:/pm/project/example');
+  assert.equal((await fetch(url + '/pm/agent/workspace', { redirect: 'manual' })).status, 308);
   const address = new URL(url);
   const socket = net.connect(Number(address.port), address.hostname);
   await once(socket, 'connect');
@@ -184,4 +237,19 @@ test('gateway shutdown also releases upgraded WebSocket sockets and their upstre
   await gateway.shutdown(20);
   await Promise.all([closed, upstreamEnded]);
   assert.equal(gateway.listening, false);
+});
+
+test('gateway falls back to the PM build when the Agent Web dist is not deployed', async t => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'pm-gateway-'));
+  await writeFile(path.join(directory, 'index.html'), '<title>pm fallback</title>');
+  const emptyAgentDirectory = await mkdtemp(path.join(tmpdir(), 'pm-agent-empty-'));
+  const gateway = createGateway({ webDist: directory, agentWebDist: emptyAgentDirectory });
+  const url = await listen(gateway);
+  t.after(async () => {
+    await close(gateway);
+    await rm(directory, { recursive: true, force: true });
+    await rm(emptyAgentDirectory, { recursive: true, force: true });
+  });
+  assert.match(await (await fetch(url + '/agent/workspace')).text(), /pm fallback/);
+  assert.match(await (await fetch(url + '/pm/project/example')).text(), /pm fallback/);
 });

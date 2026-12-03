@@ -77,7 +77,8 @@ const sourceRoots = [
   "apps/server/agent/src",
   "apps/server/pm/src",
   "apps/server/worker/src",
-  "apps/web/src/features/agent",
+  "apps/agent-web/src",
+  "apps/web/src",
   "packages/domain/src",
   "packages/application/src",
   "packages/contracts/src",
@@ -130,6 +131,7 @@ export function inspectImportBoundaries(filename, text) {
       const targetModule = /^packages\/[^/]+\/(?:src\/)?([^/]+)/.exec(target)?.[1]?.replace(/\.(?:[cm]?[jt]sx?)$/, "");
       const targetApp = target.startsWith("apps/");
       const importerApp = /^apps\/server\/(?:pm|worker)\//.test(relative);
+      const agentWebImporter = relative.startsWith("apps/agent-web/");
       const isBare = !specifier.startsWith(".") && !specifier.startsWith("file:") && !path.isAbsolute(specifier);
       const boundary = (rule, message) => report(literal, `Backend layer boundary (${rule}): ${relative} must not import ${target}. ${message}`);
       const list = set => [...set].join(", ");
@@ -178,6 +180,25 @@ export function inspectImportBoundaries(filename, text) {
 
       if (importerApp && /^apps\/(?:server\/agent|web|desktop)(?:\/|$)/.test(target)) {
         boundary("apps-server-backend", "apps/server/pm and apps/server/worker must not depend on agent, web or desktop sources.");
+      }
+
+      if (agentWebImporter) {
+        if (/^apps\/web(?:\/|$)/.test(target) || /^packages\/(?:application|pm-core|infrastructure)(?:\/|$)/.test(target)) {
+          boundary("agent-web", "Agent Web consumes PM through its HTTP/MCP contracts; PM application, core, infrastructure and apps/web sources are not importable.");
+        }
+        const pmSchemaImport = isBare ? specifier === "@pm-schema" || specifier.startsWith("@pm-schema/") : target.startsWith("packages/pm-schema/");
+        // packages/contracts/src is the generated HTTP/OpenAPI contract (clients,
+        // DTO schemas). Runtime use is the intended boundary; PM schema/application
+        // and storage remain forbidden.
+        if (!typeOnly && pmSchemaImport) {
+          boundary("agent-web", "Agent Web may import PM schema types with `import type` only; runtime values cross the versioned HTTP/MCP boundary.");
+        }
+        if (isBare && (specifier === "@pm-core" || specifier.startsWith("@pm-core/") || specifier === "@pm-markdown" || specifier.startsWith("@pm-markdown/"))) {
+          boundary("agent-web", "Agent Web must not import PM core or Markdown runtime code.");
+        }
+      }
+      if (!agentWebImporter && target.startsWith("apps/agent-web/")) {
+        boundary("agent-web-import", "Other applications and packages must not import the extracted Agent Web source tree; use its HTTP/WS contracts.");
       }
     }
   };

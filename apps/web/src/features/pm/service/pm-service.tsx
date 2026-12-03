@@ -3,11 +3,14 @@ import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData, type Que
 import { useParams } from "react-router"
 import { ApiError, ProjectManagementClient, type Actor, type ArtifactVisibility, type Capabilities, type ChangeNotification, type Command, type CommandReceipt, type EntityKind, type ProjectAuditPage, type Workspace, type WorkspaceInitialization } from "@contracts"
 import { PmCommandStore } from "./pm-command-store"
+import { PM_API_BASE, pmApiUrl } from "@/lib/api-base"
+import { postPmEmbed } from "@/lib/embed"
 import { pmKeys, readAllChanges, readAllEntities, refreshPmSnapshots } from "./pm-data"
 import { asPmError, isAccessError, PmCommandError, PmServiceError } from "./pm-errors"
 import { runPmStream, type PmStreamState } from "./pm-stream"
 import { pageVisibility } from "./page-visibility"
 import { ApiError as CoreApiError, createCoreClient } from "../markdown/api"
+import { projectProgress } from "./project-progress-model"
 
 export { pmErrorMessage, PmCommandError, PmServiceError } from "./pm-errors"
 export type { Actor, Capabilities, ChangeNotification, Command, CommandReceipt, Entity, EntityKind, Member, Workspace } from "@contracts"
@@ -57,6 +60,7 @@ export function PmServiceProvider({ children }: { children: ReactNode }) {
   const streamOpened = useRef<(() => void) | null>(null)
   const [client] = useState(() => new ProjectManagementClient({
     baseUrl: instance,
+    pathPrefix: PM_API_BASE,
     auth: { type: "cookie", credentials: "same-origin" },
     fetch: async (input, init) => {
       // Capture the owning subscription before awaiting transport. The client
@@ -98,6 +102,7 @@ export function PmServiceProvider({ children }: { children: ReactNode }) {
   }, [commands, instance, queryClient])
 
   const endSession = useCallback((error: Error | null) => {
+    if (error instanceof ApiError && error.status === 401) postPmEmbed({ type: "pm:unauthorized", status: 401 })
     authSequence.current += 1
     authRequest.current?.abort()
     actorRef.current = null
@@ -133,7 +138,7 @@ export function PmServiceProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!pageVisible || !workspace || !coreStreamKey) { setCoreStream(null); return }
-    const events = new EventSource(`/api/v1/workspaces/${workspace.id}/core/events`)
+    const events = new EventSource(pmApiUrl(`/api/v1/workspaces/${workspace.id}/core/events`))
     setCoreStream({ key: coreStreamKey, events })
     const refresh = () => { void queryClient.invalidateQueries({ queryKey: pmKeys.private(instance) }) }
     // Native events are invalidations, not replayable business history. Re-read
@@ -453,6 +458,23 @@ export function PmServiceProvider({ children }: { children: ReactNode }) {
 
   const initializationPending = workspaceInitializations.some(item => item.workspaceId === workspaceSlug?.toLowerCase())
   const routeError = actor && workspaceSlug && !workspacesQuery.isPending && !selectedWorkspace && !workspacesQuery.error ? new ApiError(initializationPending ? 503 : 404, { error: { code: initializationPending ? "workspace_initialization_pending" : "not_found_or_forbidden" } }) : null
+  // Embed state changes are announcements, not authority: the parent only refreshes
+  // or surfaces recovery; PM keeps owning authentication and routing.
+  const announcedActor = useRef<string | null>(null)
+  useEffect(() => {
+    const id = actor?.id ?? null
+    if (id === announcedActor.current) return
+    if (id) postPmEmbed({ type: "pm:auth", actorId: id })
+    else if (announcedActor.current) postPmEmbed({ type: "pm:logout" })
+    announcedActor.current = id
+  }, [actor])
+  useEffect(() => {
+    if (!sessionError || (sessionError instanceof ApiError && sessionError.status === 401)) return
+    postPmEmbed({ type: "pm:error", message: sessionError.message })
+  }, [sessionError])
+  useEffect(() => {
+    if (blockedWorkspace) postPmEmbed({ type: "pm:workspace-lost" })
+  }, [blockedWorkspace])
   const value: ServiceContext = {
     client, instance, actor, actorEpoch, commands, workspaces, workspace, workspaceInitializations,
     capabilities: capabilitiesQuery.error ? undefined : capabilitiesQuery.data,
@@ -496,6 +518,24 @@ export function usePrivateQuery<T>(key: QueryKey, requiredCapability: string | n
     return query.refetch(options)
   }, [keyId, query.refetch, service.clearReadFailure])
   return { ...query, refetch, data: !enabled || blocked || isAccessError(query.error) || !actor || !workspace ? undefined : query.data, error: enabled ? blocked ?? query.error : null, isPending: !enabled || blocked ? false : query.isPending }
+}
+
+export function usePmWorkspaceSnapshot() {
+  const { instance, actor, workspace } = useServiceContext()
+  const key = [...pmKeys.workspace(instance, actor?.id ?? "anonymous", workspace?.id ?? "none"), "core"]
+  return usePrivateQuery(key, "domain.read", undefined, async (_client, workspaceId, signal) => {
+    try { return await createCoreClient(workspaceId).workspace(signal) }
+    catch (cause) {
+      if (cause instanceof CoreApiError && [401, 403, 404].includes(cause.status)) throw new ApiError(cause.status, { error: { code: cause.status === 401 ? "unauthenticated" : "not_found_or_forbidden", message: cause.message } })
+      throw cause
+    }
+  }, workspace?.capabilities.includes("domain.read") === true)
+}
+
+export function useProjectProgress() {
+  const query = usePmWorkspaceSnapshot()
+  const progress = useMemo(() => projectProgress(query.data), [query.data])
+  return { query, progress }
 }
 
 export function usePmEntities(kind: EntityKind, projectId?: string, visibility: ArtifactVisibility = "visible", enabled = true) {

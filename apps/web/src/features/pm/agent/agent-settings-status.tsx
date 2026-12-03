@@ -4,12 +4,20 @@ import { z } from "zod"
 import { agentsResponseSchema } from "@agent-workspace/contracts/collaboration"
 import { pmToolCapabilitiesSchema } from "@agent-workspace/contracts/pm-capabilities"
 import { Button } from "@/components/ui/button"
-import { workspaceClient } from "../../agent/src/network"
-import { collaborationJson, collaborationPath } from "../../agent/src/collaboration/data"
-import { pmJson } from "../../agent/src/pm/state"
+import { workspaceClient } from "@/lib/agent-client"
 import { pmKeys } from "../service/pm-data"
 import { usePmService } from "../service/pm-service"
 import { useText } from "../service/pm-ui"
+
+async function pmJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, { ...init, credentials: "same-origin", headers: { "Content-Type": "application/json", ...init?.headers } })
+  const body = await response.json().catch(() => null) as Record<string, unknown> | null
+  if (!response.ok) {
+    const nested = body?.error as { message?: unknown; code?: unknown } | undefined
+    throw Object.assign(new Error(typeof nested?.message === "string" ? nested.message : `PM request failed (${response.status})`), { status: response.status, code: nested?.code })
+  }
+  return body as T
+}
 
 const accessSchema = z.object({ authorized: z.boolean(), configured: z.boolean() })
 const declaredCapabilitySchema = z.object({ enabled: z.boolean() })
@@ -59,7 +67,7 @@ export function AgentSettingsStatus({ projectId }: { projectId?: string }) {
     queryKey: [...key, "collaboration-definitions"],
     enabled: canReadDefinitions,
     queryFn: async ({ signal }) => {
-      const result = agentsResponseSchema.parse(await collaborationJson<unknown>(collaborationPath("agents", workspace!.id)!, { signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]), cache: "no-store" }))
+      const result = agentsResponseSchema.parse(await workspaceClient.json<unknown>(`/api/collaboration/agents?${new URLSearchParams({ workspaceId: workspace!.id })}`, { signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]), cache: "no-store" }))
       return { active: result.agents.filter(agent => agent.state === "active").length }
     },
   })

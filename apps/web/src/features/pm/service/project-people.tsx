@@ -10,6 +10,7 @@ import { CommandNotice, Form, useAction, useDraftState, useText } from "./pm-ui"
 import { ProjectTeamAssignment } from "./project-directory"
 import { ProjectShareDialog } from "./project-share-dialog"
 import { pmKeys } from "./pm-data"
+import overviewStyles from "./service-project-overview.module.css"
 
 function useProjectPeople(projectId: string) {
   const { actor, workspace } = usePmService()
@@ -31,12 +32,20 @@ export function ProjectPeoplePanel({ project }: { project: Entity }) {
   const { actor, workspace } = usePmService()
   const t = useText()
   const [sharing, setSharing] = useState(false)
-  return <section id="project-people" className="space-y-4 scroll-mt-20" aria-label={t("项目成员", "Project people")}>
-    <h2 className="text-base font-medium">{t("项目成员", "Project people")}</h2>
-    <p className="text-xs text-muted-foreground">{t("显式参与人、关联团队和实际访问权限是三个独立事实；参与或团队关联不会授予权限，也不会自动分派任务。", "Explicit participation, linked teams and actual access are separate facts. Participation and team links grant no access and do not assign tasks.")}</p>
-    {query.error ? <div role="alert"><p>{query.error.message}</p><Button variant="outline" onClick={() => { void query.refetch() }}>{t("重新读取", "Reload")}</Button></div> : !query.data ? <p role="status">{t("读取项目成员…", "Loading project people…")}</p> : workspace && <ParticipationEditor key={`${actor?.id}:${workspace.id}:${project.id}`} project={project} query={query} data={query.data} />}
-    <div className="border-t pt-3"><h3 className="mb-2 text-sm font-medium">{t("关联团队", "Linked teams")}</h3><ProjectTeamAssignment project={project} /></div>
-    <div className="space-y-2 border-t pt-3"><h3 className="text-sm font-medium">{t("真实访问权限", "Actual access")}</h3><p className="text-xs text-muted-foreground">{t("授权沿用工作区成员能力和项目范围。整个工作区授权不能在单个项目中排除；邀请接受之前不是可分派成员。", "Access follows workspace capabilities and project scope. Workspace-wide access cannot exclude one project. Pending invitations are not assignable members.")}</p><Button variant="outline" onClick={() => setSharing(true)}>{t("查看访问 / 分享与邀请", "View access / Share and invite")}</Button></div>
+  return <section id="project-people" className="min-w-0 space-y-4 scroll-mt-20" aria-label={t("项目成员与团队", "Project members and teams")}>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 className="text-base font-medium">{t("成员与团队", "Members & teams")}</h2>
+      <Button variant="outline" size="sm" onClick={() => setSharing(true)}>{t("访问 / 分享与邀请", "Access / Share and invite")}</Button>
+    </div>
+    {query.error ? <div role="alert"><p>{query.error.message}</p><Button variant="outline" onClick={() => { void query.refetch() }}>{t("重新读取", "Reload")}</Button></div>
+      : !query.data ? <p role="status">{t("读取项目成员…", "Loading project people…")}</p>
+        : workspace && <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+          <div className={`min-w-0 rounded-module border bg-surface p-4 ${overviewStyles.pane}`}><ParticipationEditor key={`${actor?.id}:${workspace.id}:${project.id}`} project={project} query={query} data={query.data} /></div>
+          <div className={`min-w-0 rounded-module border bg-surface p-4 ${overviewStyles.pane}`}>
+            <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-medium">{t("团队", "Teams")}</h3><span className="text-xs text-muted-foreground">{query.data.teams.length}</span></div>
+            <ProjectTeamAssignment project={project} />
+          </div>
+        </div>}
     <ProjectShareDialog project={project} open={sharing} onOpenChange={setSharing} />
   </section>
 }
@@ -56,9 +65,8 @@ function ParticipationEditor({ project, query, data }: { project: Entity; query:
   const options = candidates.items
   const known = new Set(options.map(member => member.userId))
   return <div className="space-y-3">
-    <h3 className="text-sm font-medium">{t("显式参与人", "Explicit participants")}</h3>
-    <ul className="flex flex-wrap gap-3">{data.participants.map(member => <li key={member.userId}><MemberAvatar member={member} workspaceSlug={workspace!.id} showName /></li>)}</ul>
-    {!data.participation?.memberIds.length && <p className="text-sm text-muted-foreground">{t("尚未设置显式参与人；不会从任务负责人或团队成员自动推断。", "No explicit participants set; task assignees and team members are not inferred as participants.")}</p>}
+    <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-medium">{t("成员", "Members")}</h3><span className="text-xs text-muted-foreground">{data.participants.length}</span></div>
+    <ul className="grid gap-2">{data.participants.map(member => <li key={member.userId} className="flex min-h-10 items-center gap-3 rounded-md border px-3 py-2"><MemberAvatar member={member} workspaceSlug={workspace!.id} showName /></li>)}</ul>
     {(data.participation?.memberIds.length ?? 0) > data.participants.length && <p className="text-xs text-muted-foreground">{t("部分历史参与记录当前身份不可用；不会恢复权限或自动删除历史。", "Some recorded participants are currently unavailable; no access is restored or history silently removed.")}</p>}
     {data.canManage && <details className="rounded-md border p-3"><summary className="cursor-pointer text-sm font-medium">{t("管理显式参与人", "Manage explicit participants")}</summary><div className="space-y-3 pt-3">
       {candidates.error && <div role="alert"><p>{candidates.error.message}</p><Button variant="outline" onClick={() => { void candidates.refetch() }}>{t("重读候选", "Reload candidates")}</Button></div>}

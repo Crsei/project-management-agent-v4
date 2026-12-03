@@ -1,0 +1,237 @@
+/* Agent Run state on a task card and in the task context sidebar. */
+.markdown-workbench .agent-run-glyph {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--status-neutral);
+}
+
+.markdown-workbench .agent-run-glyph[data-tone="running"] {
+  width: 10px;
+  height: 10px;
+  background: transparent;
+  border: 1.5px solid color-mix(in srgb, var(--status-info) 26%, transparent);
+  border-top-color: var(--status-info);
+  animation: agent-run-spin .9s linear infinite;
+}
+
+.markdown-workbench .agent-run-glyph[data-tone="waiting"] {
+  background: transparent;
+  border: 1.5px solid var(--status-waiting);
+}
+
+.markdown-workbench .agent-run-glyph[data-tone="failed"] {
+  background: var(--status-error);
+}
+
+.markdown-workbench .agent-run-glyph[data-tone="success"] {
+  background: var(--status-success);
+}
+
+@keyframes agent-run-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .markdown-workbench .agent-run-glyph[data-tone="running"] {
+    animation: none;
+    border-color: var(--status-info);
+  }
+}
+
+/* Board card row: one line, agent and model truncate before the elapsed span. */
+.markdown-workbench .pm-view .card-agent-run {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
+  border-radius: 6px;
+  background: var(--surface-raised);
+  color: var(--muted-foreground);
+  font-size: 10px;
+  line-height: 14px;
+}
+
+.markdown-workbench .pm-view .card-agent-run[data-tone="running"] {
+  border-color: color-mix(in srgb, var(--status-info) 26%, var(--border));
+  background: color-mix(in srgb, var(--status-info) 6%, var(--surface));
+}
+
+.markdown-workbench .pm-view .card-agent-run[data-tone="waiting"] {
+  border-color: color-mix(in srgb, var(--status-waiting) 30%, var(--border));
+  background: color-mix(in srgb, var(--status-waiting) 7%, var(--surface));
+}
+
+.markdown-workbench .pm-view .card-agent-run[data-tone="failed"] {
+  border-color: color-mix(in srgb, var(--status-error) 26%, var(--border));
+  background: color-mix(in srgb, var(--status-error) 5%, var(--surface));
+}
+
+.markdown-workbench .pm-view .card-agent-run[data-tone="success"] {
+  border-color: color-mix(in srgb, var(--status-success) 22%, var(--border));
+}
+
+.markdown-workbench .pm-view .card-agent-run-label {
+  flex: none;
+  color: var(--foreground);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.markdown-workbench .pm-view .card-agent-run[data-tone="waiting"] .card-agent-run-label {
+  color: var(--status-waiting);
+}
+
+.markdown-workbench .pm-view .card-agent-run[data-tone="failed"] .card-agent-run-label {
+  color: var(--status-error);
+}
+
+.markdown-workbench .pm-view .card-agent-run-agent {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+}
+
+.markdown-workbench .pm-view .card-agent-run-count {
+  flex: none;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.markdown-workbench .pm-view .card-agent-run-elapsed {
+  flex: none;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Detail header chip: keeps the run state visible while the context panel is closed. */
+.markdown-workbench .task-agent-run-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted-foreground);
+}
+
+.markdown-workbench .task-agent-run-chip[data-tone="waiting"] { color: var(--status-waiting); }
+.markdown-workbench .task-agent-run-chip[data-tone="running"] { color: var(--status-info); }
+.markdown-workbench .task-agent-run-chip[data-tone="failed"] { color: var(--status-error); }
+.markdown-workbench .task-agent-run-chip[data-tone="success"] { color: var(--status-success); }
+
+/* Task detail: the same status vocabulary as a bordered row. */
+.markdown-workbench .task-agent-runs {
+  display: grid;
+  gap: 10px;
+}
+
+.markdown-workbench .task-agent-runs-count {
+  flex: none;
+  color: var(--muted-foreground);
+  font-size: 10px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.markdown-workbench .task-agent-runs-count[data-tone="waiting"] { color: var(--status-waiting); }
+.markdown-workbench .task-agent-runs-count[data-tone="running"] { color: var(--status-info); }
+.markdown-workbench .task-agent-runs-count[data-tone="failed"] { color: var(--status-error); }
+
+.markdown-workbench .task-agent-run-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.markdown-workbench .task-agent-run {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 8px 9px;
+  border: 1px solid color-mix(in srgb, var(--border) 86%, transparent);
+  border-radius: 8px;
+  background: var(--surface-raised);
+}
+
+.markdown-workbench .task-agent-run[data-tone="waiting"] {
+  border-color: color-mix(in srgb, var(--status-waiting) 30%, var(--border));
+  background: color-mix(in srgb, var(--status-waiting) 5%, var(--surface));
+}
+
+.markdown-workbench .task-agent-run[data-tone="failed"] {
+  border-color: color-mix(in srgb, var(--status-error) 26%, var(--border));
+  background: color-mix(in srgb, var(--status-error) 4%, var(--surface));
+}
+
+.markdown-workbench .task-agent-run-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.markdown-workbench .task-agent-run-heading strong {
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.markdown-workbench .task-agent-run[data-tone="waiting"] .task-agent-run-heading strong { color: var(--status-waiting); }
+.markdown-workbench .task-agent-run[data-tone="failed"] .task-agent-run-heading strong { color: var(--status-error); }
+
+.markdown-workbench .task-agent-run-elapsed {
+  margin-left: auto;
+  flex: none;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.markdown-workbench .task-agent-run-goal {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--foreground);
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.markdown-workbench .task-agent-run-agent {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+
+.markdown-workbench .task-agent-run-note {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.markdown-workbench .task-agent-run-note[data-tone="waiting"] { color: var(--status-waiting); }
+.markdown-workbench .task-agent-run-note[data-tone="error"] { color: var(--status-error); }
+
+.markdown-workbench .task-agent-runs-note {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 10px;
+  line-height: 15px;
+}

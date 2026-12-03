@@ -7,6 +7,8 @@ import { newThreadSettingsSnapshot } from "../settings/chat-defaults.ts";
 import { sameExecutionIdentity } from "./agent-execution.ts";
 import { getStoreIdentity } from "./persistence-schema.ts";
 import { commitThreadRetention, inspectThreadRetention } from "./thread-retention.ts";
+import { removeThreadProviderBindings } from "./provider-bindings.ts";
+import { removeChatContextHandoffsByThread } from "./context-handoffs.ts";
 
 export const CHAT_FORMAT = "ai-sdk/v6";
 const THREADS = "chat:threads";
@@ -25,7 +27,6 @@ export type ThreadMetadata = {
   updatedAt: string;
   revision: number;
   settings: ThreadSettings;
-  defaultsRevision?: number;
   chatOwned?: boolean;
   nativeSession?: NativeSessionRef;
   nativeMessageId?: string;
@@ -76,6 +77,7 @@ export function ensureThread(
   title?: string,
   executionSelection?: ExecutionSelection,
   executionEnvironment?: ExecutionEnvironment,
+  custom?: Record<string, unknown>,
 ): void {
   if (!validThreadId(threadId)) throw new Error("无效的会话 ID。");
   const existing = readRecord<ThreadMetadata>(THREADS, threadId);
@@ -92,6 +94,7 @@ export function ensureThread(
     remoteId: threadId,
     executionSelection: executionSelection ?? chatOnlyExecutionSelection(),
     ...(executionEnvironment ? { executionEnvironment } : {}),
+    ...(custom ? { custom } : {}),
     title,
     status: "regular",
     createdAt: now,
@@ -152,7 +155,7 @@ export function updateThread(
       ...current,
       ...values,
       chatOwned: true,
-      revision: current.revision + (patch.settings || patch.executionSelection ? 1 : 0),
+      revision: current.revision + (patch.settings || patch.executionSelection || patch.custom ? 1 : 0),
       lifecycleRevision: (current.lifecycleRevision ?? 0) + (patch.status && patch.status !== current.status ? 1 : 0),
       updatedAt: new Date().toISOString(),
     };
@@ -181,6 +184,10 @@ export function deleteThread(threadId: string, operationId = "internal-delete"):
       lifecycleRevision: (thread.lifecycleRevision ?? 0) + 1, deletedAt: new Date().toISOString(),
       retainedGenerationIds: retention.retainedGenerationIds, retainedReferences: retention.references });
     deleteRecord("chat:sidebar", threadId);
+    removeThreadProviderBindings(threadId);
+    // Handoff summary text contains rendered conversation content; a visible
+    // Session deletion must not leave a second copy behind.
+    removeChatContextHandoffsByThread(threadId);
   });
 }
 export function getThreadHistory(threadId: string, format = CHAT_FORMAT): ThreadHistory {
@@ -394,7 +401,6 @@ export function forkThreadHistory(
       ...target,
       title: target.title ?? `${source.title ?? "会话"} · 分支`,
       settings: source.settings,
-      defaultsRevision: source.defaultsRevision,
       custom: { ...target.custom, parentThreadId: sourceThreadId },
     });
     // An explicit run snapshot is the stable boundary; current chat may have advanced.

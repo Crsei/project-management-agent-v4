@@ -165,7 +165,11 @@ async function mutate<T>(thread: ThreadMetadata, expected: ChatWorktreeMutation,
     transitions.delete(thread.remoteId);
   }
 }
-export async function createChatWorktree(thread: ThreadMetadata, expected: ChatWorktreeMutation = {}): Promise<ChatWorktreeState> {
+export async function createChatWorktree(
+  thread: ThreadMetadata,
+  expected: ChatWorktreeMutation = {},
+  options: { baseSha?: string } = {},
+): Promise<ChatWorktreeState> {
   const directory = directoryFor(thread.remoteId);
   if (readChatWorktree(thread.remoteId)) throw new DurableError(409, 'worktree_exists', '此 Session 已有工作树；请读取原状态，不会重新创建。');
   if (thread.executionEnvironment?.worktree) throw changed();
@@ -173,8 +177,12 @@ export async function createChatWorktree(thread: ThreadMetadata, expected: ChatW
     const original = await source(reserved);
     const branch = branchFor(thread.remoteId), parent = path.dirname(directory);
     let baseSha: string;
-    try { baseSha = (await git(original.path, 'rev-parse', '--verify', 'HEAD^{commit}')).trim(); }
-    catch { throw new DurableError(409, 'repository_head_required', 'Git 仓库需要已有 HEAD 提交；不会初始化或修改主工作树。'); }
+    try {
+      baseSha = options.baseSha
+        ? (await git(original.path, 'rev-parse', '--verify', `${options.baseSha}^{commit}`)).trim()
+        : (await git(original.path, 'rev-parse', '--verify', 'HEAD^{commit}')).trim();
+    } catch { throw new DurableError(409, 'repository_head_required', 'Git 仓库需要明确的基准提交；不会初始化或修改主工作树。'); }
+    if (!/^[a-f0-9]{40,64}$/.test(baseSha)) throw new DurableError(409, 'repository_head_required', '基准提交无效；不会创建工作树。');
     await mkdir(parent, { recursive: true, mode: 0o700 });
     const parentInfo = await lstat(parent);
     if (parentInfo.isSymbolicLink() || !parentInfo.isDirectory() || await realpath(parent) !== parent || (parentInfo.mode & 0o077) !== 0)

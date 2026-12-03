@@ -26,6 +26,7 @@ const apiPort = Number(apiConfig.PORT ?? 4194);
 const agentPort = Number(agentConfig.AGENT_WORKSPACE_API_PORT ?? 4325);
 const webPort = Number(apiConfig.PM_WEB_PORT ?? 3224);
 const devWebPort = Number(agentConfig.AGENT_WEB_PORT ?? 4326);
+const agentWebPort = Number(agentConfig.AGENT_CHAT_WEB_PORT ?? 4327);
 const apiUrl = `http://127.0.0.1:${apiPort}`;
 const agentUrl = `http://127.0.0.1:${agentPort}`;
 const publicOrigin = apiConfig.PUBLIC_ORIGIN ?? `http://127.0.0.1:${webPort}`;
@@ -34,9 +35,12 @@ const definitions = {
   api: { cwd: root, entries: ['apps/server/pm/src/main.ts', 'dist/apps/server/pm/src/main.js'], port: apiPort },
   agent: { cwd: root, entries: ['apps/server/agent/src/index.ts', 'apps/server/agent/dist/index.mjs'], port: agentPort },
   web: { cwd: path.join(root, 'apps/web'), entries: ['apps/web/node_modules/vite/bin/vite.js'], port: devWebPort },
+  'agent-web': { cwd: path.join(root, 'apps/agent-web'), entries: ['apps/agent-web/node_modules/vite/bin/vite.js'], port: agentWebPort },
   gateway: { cwd: root, entries: ['apps/server/gateway/src/index.ts'], port: webPort },
 };
-const activeRoles = Object.keys(definitions).filter(role => development || role !== 'web');
+// Built mode serves both Web dists through the gateway; only the shared PM Vite
+// and the extracted Agent Vite run as development roles.
+const activeRoles = Object.keys(definitions).filter(role => development || (role !== 'web' && role !== 'agent-web'));
 async function identity(pid) {
   try {
     const stat = await readFile(`/proc/${pid}/stat`, 'utf8');
@@ -92,8 +96,9 @@ if (action === 'start' || development) {
   const environments = {
     worker: { ...common, ...workerConfig, PUBLIC_ORIGIN: publicOrigin }, api: pmEnvironment, agent: agentEnvironment,
     web: { ...common, PM_API_URL: apiUrl, PM_WEB_PORT: String(devWebPort), PM_API_ORIGIN: publicOrigin, AGENT_WORKSPACE_API_URL: agentUrl, VITE_HMR_CLIENT_PORT: String(webPort) },
+    'agent-web': { ...common, PM_API_URL: apiUrl, AGENT_WORKSPACE_API_URL: agentUrl, AGENT_CHAT_WEB_PORT: String(agentWebPort), VITE_HMR_CLIENT_PORT: String(webPort) },
     gateway: { ...common, PUBLIC_HOST: '127.0.0.1', PUBLIC_PORT: String(webPort), PM_URL: apiUrl, AGENT_URL: agentUrl,
-      ...(development ? { WEB_DEV_URL: `http://127.0.0.1:${devWebPort}` } : {}) },
+      ...(development ? { WEB_DEV_URL: `http://127.0.0.1:${devWebPort}`, AGENT_WEB_DEV_URL: `http://127.0.0.1:${agentWebPort}` } : {}) },
   };
   const started = [];
   let interrupted = false;
@@ -153,6 +158,7 @@ if (action === 'status') {
   status.agentHttp = await probe(`${agentUrl}/api/access`);
   status.publicWeb = await probe(`${publicOrigin}/pm`);
   status.agentWebHttp = await probe(`${publicOrigin}/agent/workspace`);
+  status.agentWebDev = records['agent-web']?.development ? await probe(`http://127.0.0.1:${agentWebPort}/agent/`) : null;
   status.providerExecution = 'not-verified';
   console.log(JSON.stringify(status, null, 2));
 }

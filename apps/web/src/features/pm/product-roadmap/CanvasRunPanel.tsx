@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ExecutionSelection } from '@agent-workspace/contracts/chat';
-import { ExecutionSelectionField } from '@agent/src/pm/execution-workspace';
+import { ExecutionSelectionField } from '@/features/pm/agent/execution-workspace';
 import type { ProviderInstance, ProvidersResponse } from '@agent-workspace/contracts/provider';
-import { workspaceClient } from '@agent/src/network';
+import { workspaceClient } from '@/lib/agent-client';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { canvasStartSchema, type CanvasRun, type CanvasStart } from '../../../../../../packages/contracts/src/product-canvas';
 import { canvasConsent, canvasProgress, type BuildConsent } from './canvas-presentation';

@@ -176,7 +176,7 @@ function ActivityRow({ entry, actorId, people, root, returnTo, now, formatTimest
   const self = entry.actorId !== null && entry.actorId === actorId
   const knownName = entry.actorName || (entry.actorId ? people.get(entry.actorId) : null)
   const name = self ? t("你", "You") : knownName || t("未知操作者", "Someone")
-  const title = entry.targetTitle || entry.targetId || t("未知对象", "Unknown target")
+  const title = entry.targetTitle || t("未知对象", "Unknown target")
   const timestamp = Date.parse(entry.occurredAt)
   const absolute = Number.isFinite(timestamp) ? `${formatTimestamp(entry.occurredAt)} · ${timeZone}` : t("时间未知", "Time unknown")
   const relative = Number.isFinite(timestamp) ? relativeTime(timestamp, now, relativeFormatter, t) : t("时间未知", "Time unknown")
@@ -190,7 +190,7 @@ function ActivityRow({ entry, actorId, people, root, returnTo, now, formatTimest
     <span className={styles.avatar}>{entry.actorId ? <HumanIdentity userId={entry.actorId} projectId={entry.projectId ?? undefined} name={knownName} size={20} showName={false} /> : <span aria-label={t("未记录操作者", "Actor not recorded")}>?</span>}</span>
     <div className={styles.rowMain}>
       <span className={styles.actor} title={knownName || t("未记录操作者", "Actor not recorded")}>{entry.actorId ? <HumanIdentity userId={entry.actorId} projectId={entry.projectId ?? undefined} name={knownName} size={20} /> : name}</span>{" "}<span className={styles.verb} title={entry.action}>{verb}</span>{" "}
-      {entry.href ? <Link className={styles.target} to={entry.href} state={{ returnTo }} title={`${title} · ${entry.targetId}`}>{title}</Link> : <span className={styles.targetUnavailable} title={t("目标不存在或当前不可访问", "Target no longer exists or is not currently accessible")}>{title}</span>}
+      {entry.href ? <Link className={styles.target} to={entry.href} state={{ returnTo }}>{title}</Link> : <span className={styles.targetUnavailable} title={t("目标不存在或当前不可访问", "Target no longer exists or is not currently accessible")}>{title}</span>}
       {projectTitle && entry.targetKind !== "project" && <span className={styles.projectContext}>{" "}{t("位于", "in")}{" "}{projectHref ? <Link to={projectHref} state={{ returnTo }}>{projectTitle}</Link> : projectTitle}</span>}
       {diffs.length > 0 && <span className={styles.statusChanges}>{diffs.map((change, index) => <span className={styles.statusDiff} key={`${change.field}:${index}`} aria-label={`${t("状态", "Status")}: ${valueLabel(change.before)} → ${valueLabel(change.after)}`}><span>{valueLabel(change.before)}</span><ArrowRight size={11} aria-hidden="true" /><span>{valueLabel(change.after)}</span></span>)}</span>}
       {entry.source === "changes" && <span className={styles.observed} title={t("保留的服务事件不是完整审计记录；未推断操作者或字段差异。", "A retained service event is not a full audit record; actor and field differences are not inferred.")}>{t("服务事件", "Service event")}</span>}

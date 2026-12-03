@@ -68,7 +68,7 @@ function Review({ model, name, en, inline = false }: { model: Extract<MarkdownDi
   }
   if (inline) return <div className="md-diff is-inline" ref={root}>
     {!model.count && <p>{en ? 'No text changes.' : '正文没有变化。'}</p>}
-    {groups.map((group, groupIndex) => group.kind === 'changed' ? <ChangedBlock key={groupIndex} change={group.change} index={group.index} prefix={prefix} name={name} en={en} inline /> : null)}
+    {groups.map((group, groupIndex) => group.kind === 'changed' && !group.change.absorbed ? <ChangedBlock key={groupIndex} change={group.change} index={group.index} prefix={prefix} name={name} en={en} inline /> : null)}
   </div>;
   return <div className="md-diff" ref={root}>
     <div className="md-diff-toolbar" role="group" aria-label={en ? 'Markdown review controls' : 'Markdown 审阅控制'}><span role="status" aria-live="polite">{en ? `${model.count} changes${current >= 0 ? ` · ${current + 1}/${model.count}` : ''}` : `${model.count} 处变更${current >= 0 ? ` · ${current + 1}/${model.count}` : ''}`}</span><button type="button" disabled={!model.count} onClick={() => move(-1)}>{en ? 'Previous change' : '上一处变更'}</button><button type="button" disabled={!model.count} onClick={() => move(1)}>{en ? 'Next change' : '下一处变更'}</button><button type="button" aria-pressed={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? (en ? 'Collapse unchanged' : '折叠未变更内容') : (en ? 'Expand unchanged' : '展开未变更内容')}</button></div>

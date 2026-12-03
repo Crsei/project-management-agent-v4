@@ -7,7 +7,7 @@ import { DashboardNavigation } from "@/views/pm/dashboard-navigation"
 import type { DashboardViewProps } from "@/views/pm/controlled-contracts"
 import { dashboardViews, notificationViews, resolveVariant, usePmDisplaySetting } from "./pm-display-settings"
 import { ServiceDependencyGraph } from "../components/service-dependency-graph"
-import { usePmService, usePmEntities, usePmMembers, usePmChanges } from "./pm-service"
+import { usePmService, usePmEntities, usePmMembers, usePmChanges, useProjectProgress } from "./pm-service"
 import { useAction, useText, string, allowed, writable, makeCommand, issueRecord, projectRecord, catalog, today, states, CommandNotice, ServiceGuard } from "./pm-ui"
 import { ServiceMarkdown } from "../markdown/page"
 import { ServiceSettings } from "./pm-settings"
@@ -91,6 +91,7 @@ export function ServiceDashboard() {
   const queryClient = useQueryClient()
   const projects = usePmEntities("project")
   const items = usePmEntities("work_item")
+  const { progress, query: taskProgress } = useProjectProgress()
   const milestones = usePmEntities("milestone")
   const members = usePmMembers()
   const changes = usePmChanges()
@@ -113,6 +114,7 @@ export function ServiceDashboard() {
   const refresh = () => {
     void projects.refetch()
     void items.refetch()
+    void taskProgress.refetch()
     void milestones.refetch()
     void members.refetch()
     void changes.refetch()
@@ -141,7 +143,7 @@ export function ServiceDashboard() {
     cancelled: t("已取消", "Cancelled"),
   }
   const coreError = projects.error ?? items.error
-  const refreshing = [projects, items, milestones, members, changes].some(snapshot => snapshot.isFetching && snapshot.data !== undefined)
+  const refreshing = [projects, items, taskProgress, milestones, members, changes].some(snapshot => snapshot.isFetching && snapshot.data !== undefined)
   const surface: DashboardViewProps = {
     interactive: true,
     variant,
@@ -150,7 +152,7 @@ export function ServiceDashboard() {
     readModel: {
       title,
       description: "",
-      projects: projectRows.map(row => projectRecord(row, items.data, members.data)),
+      projects: projectRows.map(row => projectRecord(row, progress, members.data)),
       issues: filtered.map(issueRecord),
       catalog: {
         ...catalog(projects.data ?? [], members.data),

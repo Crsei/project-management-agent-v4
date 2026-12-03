@@ -50,6 +50,8 @@ export type WorkspaceShellProps = {
   mobileNavigation?: boolean
   /** Opt into a full-height sidebar with the header and toolbar in the main column. */
   headerPlacement?: "shell" | "main"
+  /** Embedded hosts own the chrome unless the header is needed to open the navigation drawer. */
+  hideHeader?: boolean
   sidebarWidth?: number
   defaultSidebarWidth?: number
   onSidebarWidthChange?: (width: number) => void
@@ -97,6 +99,7 @@ export function WorkspaceShell({
   layoutMode = "adaptive",
   mobileNavigation = false,
   headerPlacement = "shell",
+  hideHeader = false,
   title,
   activityBar,
   sidebar,
@@ -186,6 +189,7 @@ export function WorkspaceShell({
   const [measuredSidebarInline, setSidebarInline] = useState(false)
   const wide = layoutMode === "desktop" || measuredWide
   const sidebarInline = layoutMode === "desktop" || measuredSidebarInline
+  const showHeader = !hideHeader || (drawerNavigation && !sidebarInline && sidebar !== undefined)
   const [navigationOpen, setNavigationOpen] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useLayoutValue(
     controlledSidebar,
@@ -359,7 +363,7 @@ export function WorkspaceShell({
         } as CSSProperties
       }
     >
-      {headerPlacement === "shell" && header}
+      {headerPlacement === "shell" && showHeader && header}
       <div className={styles.layout}>
         {activityBar !== undefined && (
           <div className={styles.activity}>{activityBar}</div>
@@ -400,8 +404,8 @@ export function WorkspaceShell({
         )}
         <div className={styles.main}>
           {headerPlacement === "main"
-            ? header
-            : toolbar && <div className={styles.toolbar}>{toolbar}</div>}
+            ? showHeader && header
+            : !hideHeader && toolbar && <div className={styles.toolbar}>{toolbar}</div>}
           <div className={styles.content} data-pm-scroll-root>{children}</div>
         </div>
         {docked && (

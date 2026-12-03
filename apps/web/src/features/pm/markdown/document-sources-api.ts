@@ -1,4 +1,5 @@
 import { documentSourceContentSchema, documentSourceFilesSchema, documentSourceMutationReceiptSchema, documentSourcesSchema, type DocumentSource, type DocumentSourceFiles, type DocumentSourceMutation } from '../../../../../../packages/contracts/src/document-sources.ts';
+import { pmApiUrl } from '@/lib/api-base';
 
 export class DocumentSourceRequestError extends Error {
   readonly status: number;
@@ -34,7 +35,7 @@ export async function documentSourceRequest<T>(url: string, signal: AbortSignal,
 }
 
 export function documentSourcesBase(workspaceId: string) {
-  return `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/document-sources`;
+  return pmApiUrl(`/api/v1/workspaces/${encodeURIComponent(workspaceId)}/document-sources`);
 }
 export async function readDocumentSources(workspaceId: string, signal: AbortSignal) {
   return documentSourcesSchema.parse(await documentSourceRequest<unknown>(documentSourcesBase(workspaceId), signal));

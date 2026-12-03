@@ -45,6 +45,17 @@ const statusEvents: Readonly<Record<string, string>> = {
   MilestoneAchieved: 'milestone', MilestoneCancelled: 'milestone', MilestoneReopened: 'milestone',
 };
 
+// The change stream also carries personal dashboard and membership records
+// (presence heartbeats, timers, watches). They have no entity target; listing
+// them here would print a record UUID where the activity location belongs.
+// Keep in sync with entityKinds in packages/pm-schema. A value import would make
+// this module unresolvable under the web suite's plain node --test loader.
+const activityAggregateKinds: Readonly<Record<string, true>> = {
+  project: true, work_item: true, document: true, cycle: true, milestone: true,
+  module: true, requirement: true, release: true, goal: true, task_comment: true,
+};
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** Includes archived projects: lifecycle recovery and audit history remain readable. */
 export function activityProjects(files: readonly FileRecord[], projectIds: readonly string[] | null): string[] {
   return [...new Set(files.filter(file => file.entity.entity === 'project' && (projectIds === null || projectIds.includes(file.id))).map(file => file.id))].sort();
@@ -161,7 +172,9 @@ export function workspaceActivityEntries(input: ActivityModelInput): ActivityEnt
     return {
       targetId: comment?.taskId ?? id,
       targetKind: comment ? 'work_item' : kind,
-      targetTitle: valid ? file.entity.title : id,
+      // A record UUID is not a location. Leave the label empty so the view can
+      // show its localized unknown-target copy instead of a hash.
+      targetTitle: valid ? file.entity.title : uuid.test(id) ? '' : id,
       projectId: input.linksAvailable && authorizedProject ? project.id : null,
       projectTitle: input.linksAvailable && authorizedProject ? project.entity.title : null,
       href,
@@ -189,6 +202,7 @@ export function workspaceActivityEntries(input: ActivityModelInput): ActivityEnt
   }
   for (const event of input.events) {
     if (event.workspaceId !== input.workspaceId || event.projectId !== null && !inScope(input, event.projectId)) continue;
+    if (activityAggregateKinds[event.aggregateKind] !== true) continue;
     // Change metadata has no command identity. Use one source per project instead of
     // heuristic timestamp matching, which can duplicate writes or merge unrelated ones.
     if (event.projectId !== null && audited.has(event.projectId)) continue;

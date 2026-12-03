@@ -31,6 +31,8 @@
 
 NativeSessionRef.sessionId是原生会话/thread ID，不是上游providerSessionId或本地generation。continuation附属记录校验实例/revision/cwd/Home/精确dialect、原生session、所属Chat thread与实际turn边界；不持久化认证头、凭据、MCP连接URL或live响应closure。
 
+- Chat 级 Provider 切换按 Provider 保存独立 binding；目标 binding 的实例 revision、冻结目录、执行环境和系统指令都匹配时，续接该原生会话并只发送当前输入；它尚未看到的中间回合以有界 handoff 作为背景注入，不伪装成新的用户消息。首次使用或身份变化时新建原生会话并做整段 handoff。切换回原 Provider 不复用其他 Provider 的 binding，也不重放它已经看过的内容。
+- Handoff 只使用当前授权投影后的可见文本和原生活动摘要；工具调用、推理、附件字节、凭据和不可见 PM 内容不进入交接。公开 generation 只返回策略、覆盖数、省略数和交付状态，不返回原始历史或 native session ID。
 - 续聊只发送当前新消息，不重发完整历史；模型切换服从实际能力，不隐式换模型/新会话。
 - Fork只使用原生强边界；不能退到live head。Fork已开始但目标或持久化无法确认时保留未知，不自动再fork。
 - 旧历史缺sidecar不直接删除或统一拒绝；只用零prompt的原生metadata核对接纳，可证明不兼容时返回session_mismatch并保留历史供显式portable handoff。

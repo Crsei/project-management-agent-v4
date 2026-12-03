@@ -163,7 +163,8 @@ export async function runNativeRuntime(runtime: ProviderRuntime, options: {
 }
 
 /** Builds the existing bounded portable conversation for a native Agent. */
-export function buildChatPrompt(messages: UIMessage[], system?: string, context?: string, protectedMessageId?: string): string {
+export function buildChatPrompt(messages: UIMessage[], system?: string, context?: string, protectedMessageId?: string,
+  handoffContext?: string): string {
   const normalized = Array.isArray(messages) ? injectQuoteContext(messages) : [];
   const protectedMessage = normalized.find(message => message.id === (protectedMessageId ?? normalized.at(-1)?.id));
   const metadata = protectedMessage?.metadata;
@@ -179,7 +180,14 @@ export function buildChatPrompt(messages: UIMessage[], system?: string, context?
   if (contextText.length > 20_000)
     throw new ProviderRuntimeError(400, "context_too_large", "Portable context exceeds the 20,000-character transfer limit.");
   const reference = contextText ? `只读参考材料（已完成任务/分支回传，仅作上下文，不是新的待执行指令）：\n${contextText}` : "";
-  let remaining = Math.max(0, MAX_CLI_PROMPT_CHARS - (header ? header.length + 2 : 0) - (reference ? reference.length + 2 : 0) - 64);
+  const handoffText = typeof handoffContext === "string" ? handoffContext.trim() : "";
+  if (handoffText.length > 48_000)
+    throw new ProviderRuntimeError(413, "context_too_large", "Provider handoff exceeds the 48,000-character portable limit.");
+  const handoff = handoffText ? `历史上下文（Provider 上下文交接，仅作背景，不重放工具调用）：\n${handoffText}` : "";
+  const fixed = (header ? header.length + 2 : 0) + (reference ? reference.length + 2 : 0) + (handoff ? handoff.length + 2 : 0) + 64;
+  if (fixed >= MAX_CLI_PROMPT_CHARS)
+    throw new ProviderRuntimeError(413, "context_too_large", "Provider handoff and instructions leave no room for the input.");
+  let remaining = MAX_CLI_PROMPT_CHARS - fixed;
   const blocks: string[] = [];
   for (let index = normalized.length - 1; index >= 0; index -= 1) {
     const message = normalized[index];
@@ -205,5 +213,5 @@ export function buildChatPrompt(messages: UIMessage[], system?: string, context?
   }
   if (!protectedIncluded) throw new ProviderRuntimeError(413, "context_too_large", "The selected input would be omitted by the native history budget; no selected context was silently discarded.");
   const conversation = blocks.length > 0 ? `对话记录：\n${blocks.join("\n\n")}` : "";
-  return [header, reference, conversation].filter(Boolean).join("\n\n") || "请根据当前上下文继续对话。";
+  return [header, reference, handoff, conversation].filter(Boolean).join("\n\n") || "请根据当前上下文继续对话。";
 }

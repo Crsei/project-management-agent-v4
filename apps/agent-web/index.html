@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/svg+xml" href="/dovspace.svg" />
+    <title>Dovspace Agent</title>
+    <meta name="description" content="Dovspace · Agent 对话与执行空间" />
+    <style>
+      #agent-web-boot { position: fixed; inset: 0; z-index: 10000; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; overflow: auto; padding: 32px; background: #fafafa; color: #202124; font: 14px/1.6 system-ui, sans-serif; text-align: center; color-scheme: light; }
+      #agent-web-boot .boot-brand { display: flex; align-items: center; gap: 12px; font-size: 26px; font-weight: 900; letter-spacing: -0.055em; }
+      #agent-web-boot img { display: block; flex-shrink: 0; }
+      #agent-web-boot p { max-width: 480px; margin: 0; }
+      #agent-web-boot a { border: 1px solid currentColor; border-radius: 6px; padding: 8px 14px; color: inherit; text-decoration: none; }
+      #agent-web-boot a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+      @media (prefers-color-scheme: dark) { #agent-web-boot { background: #171717; color: #f5f5f5; color-scheme: dark; } }
+      @media (prefers-reduced-motion: reduce) { #agent-web-boot img { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <main id="agent-web-boot" aria-label="Dovspace Agent">
+      <div class="boot-brand"><img src="/dovspace.svg" width="36" height="36" alt="" /><span>Dovspace Agent</span></div>
+      <p id="agent-web-boot-status" role="status">正在加载 Agent 应用…</p>
+      <a href="/pm">返回项目管理</a>
+      <noscript>
+        <style>#agent-web-boot-status { display: none; }</style>
+        <p>此应用需要 JavaScript。请启用后重新加载。<br /><span lang="en">JavaScript is required. Enable it and reload this page.</span></p>
+      </noscript>
+    </main>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

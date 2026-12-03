@@ -9,6 +9,7 @@ import { feedbackScenario, layoutRoadmap, suggestRoadmap } from './model';
 import { RoadmapCanvas } from './RoadmapCanvas';
 import './product-roadmap.css';
 import { RadixSelect } from "@/components/ui/radix-select"
+import { pmApiUrl } from "@/lib/api-base"
 
 const questions: { key: keyof ProductBrief; title: string; hint: string }[] = [
   { key: 'idea', title: '你想做什么产品？', hint: '用一句话说明，不必先写完整 PRD。' },
@@ -31,7 +32,7 @@ export function ProductRoadmapPage() {
   return <ServiceGuard>{service.actor && service.workspace && projectId && <RoadmapWorkbench key={`${service.actor.id}:${service.actorEpoch}:${service.workspace.id}:${service.workspace.version}:${projectId}`} workspaceId={service.workspace.id} projectId={projectId} actorId={service.actor.id} canEdit={service.workspace.capabilities.includes('planning.edit') && (service.workspace.projectIds === null || service.workspace.projectIds.includes(projectId))} />}</ServiceGuard>;
 }
 function RoadmapWorkbench({ workspaceId, projectId, actorId, canEdit }: { workspaceId: string; projectId: string; actorId: string; canEdit: boolean }) {
-  const url = `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/projects/${encodeURIComponent(projectId)}/product-roadmap`, base = `/pm/${encodeURIComponent(workspaceId)}/projects/${encodeURIComponent(projectId)}`;
+  const url = pmApiUrl(`/api/v1/workspaces/${encodeURIComponent(workspaceId)}/projects/${encodeURIComponent(projectId)}/product-roadmap`), base = `/pm/${encodeURIComponent(workspaceId)}/projects/${encodeURIComponent(projectId)}`;
   const key = `pm-product-roadmap:${window.location.origin}:${actorId}:${workspaceId}:${projectId}`;
   const [data, setData] = useState<RoadmapRead | null>(null), [plan, setPlan] = useState<RoadmapPlan>(emptyRoadmap), [revision, setRevision] = useState('');
   const [tab, setTab] = useState<'brief' | 'roadmap' | 'delivery'>('brief'), [step, setStep] = useState(0), [selected, setSelected] = useState<string | null>(null);

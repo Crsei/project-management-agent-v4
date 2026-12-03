@@ -1,4 +1,5 @@
 export * from "./utils"
+export * from "./asset-url"
 export * from "./overlay-layer"
 export * from "./i18n-core"
 export * from "./i18n-provider"

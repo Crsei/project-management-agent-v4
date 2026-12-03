@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, Plus, Save, Trash2 } from 'lucide-react';
+import { ChevronDown, Plus, Trash2 } from 'lucide-react';
 import type { ArchiveFilter } from '@pm-views';
 import type { WorkspaceController } from './controller';
 import {
@@ -19,11 +19,10 @@ interface Props {
   projectId?: string;
   today?: string | null;
   actors?: readonly { id: string; name: string }[];
-  onClose: () => void;
   onSavedView: (id: string) => void;
 }
 
-export default function TaskFilterCard({ controller: c, en, projectId, today, actors, onClose, onSavedView }: Props) {
+export default function TaskFilterCard({ controller: c, en, projectId, today, actors, onSavedView }: Props) {
   const [expanded, setExpanded] = useState<number | null>(null);
   const t = (english: string, chinese: string) => en ? english : chinese;
   const conditions = c.prefs.conditions;
@@ -66,7 +65,7 @@ export default function TaskFilterCard({ controller: c, en, projectId, today, ac
           <span className="task-filter-conjunction">{t('Where', '条件')}</span>
           <label>{t('Project', '项目')}<strong>{fixedProject}</strong></label>
         </div>}
-        {!conditions.length && <p className="task-filter-empty">{t('No filters applied. Combine filters to narrow the task list, e.g. Status is In Progress and Assignee is Sarah.', '尚未添加筛选。组合条件可缩小任务范围，例如“状态是进行中”且“负责人是 Sarah”。')}</p>}
+        {!fixedProject && !conditions.length && c.prefs.archived === 'exclude' && <p className="task-filter-empty">{t('No filters applied. Combine filters to narrow the task list, e.g. Status is In Progress and Assignee is Sarah.', '尚未添加筛选。组合条件可缩小任务范围，例如“状态是进行中”且“负责人是 Sarah”。')}</p>}
         {conditions.map((condition, index) => {
           const options = optionsFor(condition.field);
           const bucket = condition.field === 'due' || condition.field === 'created' || condition.field === 'updated';
@@ -111,6 +110,21 @@ export default function TaskFilterCard({ controller: c, en, projectId, today, ac
             </div>
           );
         })}
+        {c.prefs.archived !== 'exclude' && <div className="task-filter-condition">
+          <div className="task-filter-row task-filter-condition-row">
+            <span className="task-filter-conjunction">{!fixedProject && conditions.length === 0 ? t('Where', '条件') : t('and', '且')}</span>
+            <label>
+              <span className="task-filter-static">{t('Archive', '归档')}</span>
+              <span className="task-filter-static">{t('is', '是')}</span>
+              <RadixSelect className="task-filter-value" aria-label={t('Archive filter', '归档筛选')} data-testid="archive-filter" value={c.prefs.archived} onChange={event => c.preference('archived', event.target.value as ArchiveFilter)}>
+                <option value="exclude">{t('Active objects', '活动对象')}</option>
+                <option value="include">{t('Include archived', '包含归档')}</option>
+                <option value="only">{t('Archived only', '仅归档')}</option>
+              </RadixSelect>
+            </label>
+            <button type="button" className="task-filter-remove" aria-label={t('Remove archive filter', '移除归档筛选')} onClick={() => c.preference('archived', 'exclude')}><Trash2 size={14} aria-hidden="true" /></button>
+          </div>
+        </div>}
         <div className="task-filter-add">
           <span>{t('Add filter', '添加筛选')}</span>
           {taskFilterFields.map(field => (
@@ -118,22 +132,10 @@ export default function TaskFilterCard({ controller: c, en, projectId, today, ac
               <Plus size={12} aria-hidden="true" />{taskFilterFieldLabel(field, en)}
             </button>
           ))}
+          {c.prefs.archived === 'exclude' && <button type="button" onClick={() => c.preference('archived', 'include')}>
+            <Plus size={12} aria-hidden="true" />{t('Archive', '归档')}
+          </button>}
         </div>
-        <div className="task-filter-row task-filter-single">
-          <span className="task-filter-conjunction">{t('and', '且')}</span>
-          <label>
-            {t('Archive', '归档')}
-            <RadixSelect aria-label={t('Archive filter', '归档筛选')} data-testid="archive-filter" value={c.prefs.archived} onChange={event => c.preference('archived', event.target.value as ArchiveFilter)}>
-              <option value="exclude">{t('Active objects', '活动对象')}</option>
-              <option value="include">{t('Include archived', '包含归档')}</option>
-              <option value="only">{t('Archived only', '仅归档')}</option>
-            </RadixSelect>
-          </label>
-        </div>
-      </div>
-      <div className="task-filter-actions">
-        <button type="button" className="secondary-button" data-testid="save-view" onClick={() => { onClose(); c.setSaveViewOpen(true); }}><Save size={13} aria-hidden="true" />{t('Edit / save view', '编辑 / 保存视图')}</button>
-        <button type="button" className="text-button" onClick={onClose}>{t('Done', '完成')}</button>
       </div>
     </div>
   );

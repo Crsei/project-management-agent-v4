@@ -30,7 +30,7 @@ export const appNote = appIsLocal
   ? `在本机打开 ${appUrl}。先启动 v4 服务；新安装通过一次性设置令牌建号，已有实例使用原账号登录。`
   : `打开已配置的工作台 ${app.origin}。宣传站不执行 Agent；工作台不适合直接开放公网。`;
 
-export const agentWorkspaceUrl = new URL("/agent/workspace", app).href;
+export const agentWorkspaceUrl = new URL("/pm/agent/workspace", app).href;
 
 // Public, build-time links only. Never put access tokens or provider keys here.
 export const sourceUrl = publicUrl(

@@ -1,19 +1,17 @@
 import { HumanIdentity } from "./human-identity"
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { ApiError as PmApiError } from '@contracts';
 import { workflowFor, type FileRecord } from '@pm-schema';
 import { ArrowDown, ArrowRight, ArrowUpRight, CalendarDays, CheckCheck, CircleCheck, CircleDashed, Clock3, FolderKanban, FolderPlus, History, Plus, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { CountUp } from '@/components/ui/count-up';
 import { useI18n } from '@/lib/i18n-provider';
 import { useWorkspaceStore } from '@/providers/app-providers';
-import { ApiError as CoreApiError } from '../markdown/api';
-import { CoreSessionProvider, useCoreSession, useSessionDrafts } from '../markdown/session';
+import { CoreSessionProvider, useSessionDrafts } from '../markdown/session';
 import { useTaskScopeClock } from '../markdown/task-scope-clock';
 import { actionLabels } from './activity-action-labels';
 import { useWorkspaceActivity } from './pm-activity-hooks';
-import { usePersonalDashboard, usePmService, usePrivateQuery } from './pm-service';
+import { usePersonalDashboard, usePmService, usePmWorkspaceSnapshot } from './pm-service';
 import { allowed, ServiceGuard, useText } from './pm-ui';
 import { usePmNoticeCenter } from './pm-notice-center';
 import { teamTaskCreateProjectProblem } from './team-task-actions-model';
@@ -41,15 +39,8 @@ export function ServiceWorkspaceHome() {
 
 function WorkspaceHomeContent() {
   const { actor, workspace, capabilities, error: serviceError } = usePmService();
-  const session = useCoreSession();
   const [sourceDrafts] = useSessionDrafts();
-  const core = usePrivateQuery(session.queryKey.slice(0, -2), 'domain.read', undefined, async (_client, _workspaceId, signal) => {
-    try { return await session.api.workspace(signal); }
-    catch (cause) {
-      if (cause instanceof CoreApiError && [401, 403, 404].includes(cause.status)) throw new PmApiError(cause.status, { error: { code: cause.status === 401 ? 'unauthenticated' : 'not_found_or_forbidden', message: cause.message } });
-      throw cause;
-    }
-  });
+  const core = usePmWorkspaceSnapshot();
   const personal = usePersonalDashboard();
   // Same merged audit/change snapshot as the Activity page, bounded to the newest
   // seven per project: enough to derive a correct workspace-wide top seven.
@@ -160,7 +151,7 @@ function WorkspaceHomeContent() {
               const action = actionLabels[entry.action];
               const verb = action ? t(action[0], action[1]) : entry.category === 'status' ? t('更改了状态，位于', 'changed the status of') : t('记录了动态，位于', 'recorded activity on');
               const name = entry.actorId !== null && entry.actorId === actor.id ? t('你', 'You') : entry.actorName || t('未知操作者', 'Someone');
-              const title = entry.targetTitle || entry.targetId || t('未知对象', 'Unknown target');
+              const title = entry.targetTitle || t('未知对象', 'Unknown target');
               return <li key={entry.id} data-activity-source={entry.source}><span className={styles.activityIcon}><History size={13} aria-hidden="true" /></span><div className={styles.activityMain}><span className={styles.eventType} title={entry.action}>{entry.actorId ? <HumanIdentity userId={entry.actorId} projectId={entry.projectId ?? undefined} name={entry.actorName} size={20} /> : name} {verb}</span>{entry.href ? <Link to={entry.href} state={{ returnTo }}>{title}</Link> : <span>{title}</span>}<ActivityTime occurredAt={entry.occurredAt} timeZone={profile?.timeZone} locale={locale} /></div></li>;
             })}</ol> : <div className={styles.empty}><History size={24} aria-hidden="true" /><strong>{t('暂无可见动态', 'No activity yet')}</strong></div>)}</div>
           </section>

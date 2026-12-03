@@ -41,9 +41,10 @@ function register(names: string[], owner: NamespacePolicy["owner"], deletion: Na
 register([PERSISTENCE_NAMESPACE, "agent:session-cutover", "chat:lifecycle-operations"], "persistence", "identity");
 register(["chat:threads", "chat:requests", "chat:cancellations", "chat:imports"], "chat", "identity");
 register(["chat:history", "chat:sidebar", "chat:message-queue", "chat:draft-stash"], "chat", "visible");
-register(["chat:generations", "chat:events", "chat:execution-grants", "chat:thread-actions", "chat:steering", "native-output", "durable:workspaces", "durable:imports", "durable:forks", "durable:transfers", "durable:fork-keys"], "chat", "evidence");
-register(["provider:t3code:continuations"], "provider", "capability", "exclude-native");
-register(["agent:workspaces:v1", "agent:scratch:v1", "chat-worktrees-v1"], "workspace", "identity");
+register(["chat:generations", "chat:events", "chat:execution-grants", "chat:thread-actions", "chat:steering", "native-output", "durable:workspaces", "durable:imports", "durable:forks", "durable:transfers", "durable:fork-keys", "chat:context-handoffs"], "chat", "evidence");
+register(["provider:t3code:continuations", "chat:provider-bindings"], "provider", "capability", "exclude-native");
+register(["agent:workspaces:v1", "agent:scratch:v1", "chat-worktrees-v1", "source-control:actions-v1"], "workspace", "evidence");
+register(["source-control:links-v1"], "workspace", "identity");
 register(["chat-fanouts-v1"], "workspace", "identity");
 register(["settings:chat-defaults", "settings:usage", "usage:turns", "usage:threads", "usage:launches"], "settings", "evidence");
 register(["usage:pricing"], "settings", "evidence", "retain", true);
@@ -174,6 +175,36 @@ export function inventoryPersistence(db: DatabaseSync, options: { omitCredential
       if (value.lifecycleRevision !== undefined && (!Number.isSafeInteger(value.lifecycleRevision) || Number(value.lifecycleRevision) < 0)) blockers.push(`invalid_lifecycle_revision:${row.key}`);
     }
     if (row.namespace === "provider:t3code:continuations" && value?.version !== 1) blockers.push(`future_continuation_version:${row.key}`);
+    if (row.namespace === "chat:provider-bindings") {
+      if (!value) { blockers.push(`invalid_provider_binding:${row.key}`); continue; }
+      let key: unknown = null;
+      try { key = JSON.parse(row.key); } catch { /* reported below */ }
+      if (value.version !== 1) blockers.push(`future_provider_binding_version:${row.key}`);
+      if (!Array.isArray(key) || key.length !== 2 || key[0] !== value.threadId || key[1] !== value.providerInstanceId)
+        blockers.push(`provider_binding_identity_mismatch:${row.key}`);
+      if (typeof value.threadId !== "string" || !threads.has(value.threadId)) blockers.push(`orphan_provider_binding:${row.key}`);
+      if (typeof value.providerInstanceId !== "string" || typeof value.driver !== "string" ||
+          typeof value.instanceRevision !== "number" || !Number.isSafeInteger(value.instanceRevision) || value.instanceRevision < 0 ||
+          !["ready", "error", "closed"].includes(String(value.status)))
+        blockers.push(`invalid_provider_binding:${row.key}`);
+      const native = object(value.nativeSession);
+      if (!native || native.providerInstanceId !== value.providerInstanceId || native.instanceRevision !== value.instanceRevision ||
+          typeof native.sessionId !== "string" || !native.sessionId.trim())
+        blockers.push(`invalid_provider_binding_native:${row.key}`);
+      if (typeof value.boundaryGenerationId === "string" && !generations.has(value.boundaryGenerationId))
+        blockers.push(`orphan_provider_binding_boundary:${row.key}`);
+    }
+    if (row.namespace === "chat:context-handoffs") {
+      if (!value) { blockers.push(`invalid_context_handoff:${row.key}`); continue; }
+      const generation = generations.get(String(value.targetGenerationId ?? row.key));
+      if (value.version !== 1) blockers.push(`future_context_handoff_version:${row.key}`);
+      if (value.targetGenerationId !== row.key) blockers.push(`context_handoff_identity_mismatch:${row.key}`);
+      if (!generation) blockers.push(`orphan_context_handoff:${row.key}`);
+      else if (value.threadId !== generation.threadId) blockers.push(`context_handoff_thread_mismatch:${row.key}`);
+      if (!["delta_since_target_last_seen", "full_thread_summary"].includes(String(value.strategy)) ||
+          !["pending", "inline", "injected", "failed"].includes(String(object(value.delivery)?.status ?? "pending")))
+        blockers.push(`invalid_context_handoff:${row.key}`);
+    }
     if (row.namespace === "chat:history") {
       const messages = value?.messages;
       if (!value || !Array.isArray(messages) || typeof value.threadId !== "string" || !threads.has(value.threadId)) { blockers.push(`orphan_history:${row.key}`); continue; }

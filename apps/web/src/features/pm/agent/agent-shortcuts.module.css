@@ -2,7 +2,7 @@
   display: inline-flex;
   flex-direction: column;
   align-items: flex-start;
-  min-width: 0;
+  min-width: min-content;
   max-width: 100%;
   vertical-align: middle;
 }
@@ -11,6 +11,17 @@
   gap: 6px;
   border-radius: 6px;
   white-space: nowrap;
+}
+
+@container task-detail (max-width: 720px) {
+  .trigger {
+    gap: 3px;
+    padding-inline: 6px;
+  }
+
+  .trigger > span {
+    display: none;
+  }
 }
 
 .menu {

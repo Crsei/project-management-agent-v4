@@ -136,6 +136,11 @@
       "types": "./dist/chat.d.ts",
       "development": "./src/chat.ts",
       "default": "./dist/chat.js"
+    },
+    "./source-control": {
+      "types": "./dist/source-control.d.ts",
+      "development": "./src/source-control.ts",
+      "default": "./dist/source-control.js"
     }
   },
   "scripts": {

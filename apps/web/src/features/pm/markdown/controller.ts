@@ -7,14 +7,14 @@ import { validateRelations } from '@pm-schema/relations';
 import type { GraphQuery } from '@pm-schema/graph';
 import type { QueryExpression } from '@pm-schema/query';
 import { parseMarkdown, patchMarkdown } from '@pm-markdown';
-import { filterFiles, type ArchiveFilter, type GraphSource, type ViewProps } from '@pm-views';
+import { filterFiles, matchesArchive, type ArchiveFilter, type BoardLaneWidth, type GraphSource, type ViewProps } from '@pm-views';
 import { ApiError } from './api';
 import { stored, useCoreSession, useCreationDrafts, useSessionDrafts, type CoreSession, type Draft, type Drafts } from './session';
 import { hasUncertainProjectTaskDraft, preserveUncertainProjectTaskDrafts, readProjectTaskDraft } from '../service/project-task-editing-model';
 import { usePmCommand, usePmService } from '../service/pm-service';
 import { allowed } from '../service/pm-ui';
 import { hasUncertainCreationDrafts, type CreationInitial } from './creation-model';
-import { collectTasks, taskScopes, type TaskCollection, type TaskScope, type TaskScopeCounts } from './task-collection-model';
+import { collectTasks, taskScopes, type CompletedWindow, type TaskCollection, type TaskScope, type TaskScopeCounts } from './task-collection-model';
 import { splitTaskFilterView, taskFilterWhere, type TaskFilterCondition } from './task-filter';
 import { patchTaskDraftRaw, toggleTaskChecklistRaw } from './task-detail-model';
 import { patchDocumentDraftRaw } from './document-body';
@@ -22,7 +22,7 @@ import { adoptDocumentSave, completeDocumentSave, documentSaveRecovery, hasUncer
 import { renderCollectionContextMenu } from './CollectionContextMenu';
 
 export type CollectionLayout = ViewConfig['layout'] | 'list' | 'calendar' | 'gantt';
-export interface Preferences { entity: EntityKind | ''; layout: CollectionLayout; project: string; priority: string; status: string; sort: string; sortDirection: 'asc' | 'desc'; archived: ArchiveFilter; editorWidth: number; groupBy: 'status' | 'priority'; conditions: TaskFilterCondition[] }
+export interface Preferences { entity: EntityKind | ''; layout: CollectionLayout; project: string; priority: string; status: string; sort: string; sortDirection: 'asc' | 'desc'; archived: ArchiveFilter; editorWidth: number; groupBy: 'status' | 'priority'; completedWindow: CompletedWindow; boardLaneWidth: BoardLaneWidth; collapsedBoardGroups: string[]; conditions: TaskFilterCondition[] }
 export interface ControllerOptions {
   mode?: 'collection' | 'entity' | 'settings';
   documentWorkbench?: boolean;
@@ -84,7 +84,7 @@ export interface WorkspaceController {
   useView: (view: ViewConfig, saved?: SavedView) => void; acceptView: (view: SavedView) => void; clearView: () => void;
   loadContext: () => Promise<void>; refresh: () => Promise<void>;
 }
-const defaults: Preferences = { entity: 'work_item', layout: 'list', project: '', priority: '', status: '', sort: '', sortDirection: 'asc', archived: 'exclude', editorWidth: 43, groupBy: 'status', conditions: [] };
+const defaults: Preferences = { entity: 'work_item', layout: 'list', project: '', priority: '', status: '', sort: '', sortDirection: 'asc', archived: 'exclude', editorWidth: 43, groupBy: 'status', completedWindow: '24h', boardLaneWidth: 'default', collapsedBoardGroups: [], conditions: [] };
 const documentSaveFlights = new Map<string, Promise<boolean>>();
 const entitySaveFlights = new Map<string, Promise<boolean>>();
 function message(error: unknown) { return error instanceof Error ? error.message : String(error); }
@@ -174,7 +174,10 @@ export function useWorkspaceController(options: ControllerOptions): WorkspaceCon
       ...(restored.priority ? [{ field: 'priority' as const, operator: 'is' as const, values: [restored.priority] }] : []),
       ...(restored.status ? [{ field: 'status' as const, operator: 'is' as const, values: [restored.status] }] : []),
     ] : [];
-    return { ...defaults, ...restored, conditions, entity: options.entityKind, project: options.projectId || projectFilter || '', ...(options.layout ? { layout: options.layout } : {}) };
+    const completedWindow: CompletedWindow = restored.completedWindow === '7d' || restored.completedWindow === 'all' ? restored.completedWindow : '24h';
+    const boardLaneWidth: BoardLaneWidth = restored.boardLaneWidth === 'narrow' || restored.boardLaneWidth === 'wide' ? restored.boardLaneWidth : 'default';
+    const collapsedBoardGroups = Array.isArray(restored.collapsedBoardGroups) ? restored.collapsedBoardGroups.filter((key): key is string => typeof key === 'string').slice(0, 100) : [];
+    return { ...defaults, ...restored, completedWindow, boardLaneWidth, collapsedBoardGroups, conditions, entity: options.entityKind, project: options.projectId || projectFilter || '', ...(options.layout ? { layout: options.layout } : {}) };
   });
   // Route scope is an invariant, including when a saved view or restored context changes preferences.
   const taskCollectionMode = !!options.taskContext;
@@ -263,21 +266,31 @@ export function useWorkspaceController(options: ControllerOptions): WorkspaceCon
     ...(sortRules.length ? { order_by: sortRules } : {}),
     ...(where ? { where } : {}),
   }), [prefs, advancedView, stateFilter, options.taskContext, sortRules, where]);
+  // The collection width of the current route/project, before search, filters or the personal task scope.
+  const scopedFiles = useMemo(() => {
+    // Explicit embedded previews use projected; collection task counts and grouping use saved records.
+    const collectionFiles = options.taskContext || prefs.layout === 'graph' ? files : files.map((file, index) => file.entity.entity === 'work_item' ? file : projected[index]!);
+    return options.projectId ? collectionFiles.filter(file => file.entity.entity === 'project' ? file.id === options.projectId : file.entity.project === options.projectId) : collectionFiles;
+  }, [files, projected, options.taskContext, prefs.layout, options.projectId]);
   const matchingResult = useMemo(() => {
     try {
-      // Explicit embedded previews use projected; collection task counts and grouping use saved records.
-      const collectionFiles = options.taskContext || prefs.layout === 'graph' ? files : files.map((file, index) => file.entity.entity === 'work_item' ? file : projected[index]!);
-      const scopedFiles = options.projectId ? collectionFiles.filter(file => file.entity.entity === 'project' ? file.id === options.projectId : file.entity.project === options.projectId) : collectionFiles;
       const candidates = filterFiles(scopedFiles, config, search, prefs.archived, configuration);
       const today = options.taskContext?.today;
       if (options.overdue && !today) return { files: [], error: '' };
       return { files: options.overdue ? candidates.filter(file => !!file.entity.due && file.entity.due < today! && !['completed', 'canceled'].includes(statusCategory(file.entity, configuration) || '')) : candidates, error: '' };
     } catch (error) { return { files: [], error: message(error) }; }
-  }, [files, projected, config, search, prefs.archived, prefs.layout, configuration, options.overdue, options.taskContext, options.projectId]);
+  }, [scopedFiles, config, search, prefs.archived, configuration, options.overdue, options.taskContext?.today]);
   const taskCollection = useMemo(() => options.taskContext ? collectTasks(matchingResult.files, options.projectId ? 'all' : options.taskContext.scope, options.taskContext.today, options.taskContext.watched, configuration, options.taskContext.actorId) : null, [matchingResult.files, options.taskContext, options.projectId, configuration]);
   const scopeError = options.taskContext?.error || '';
   const scopePending = options.taskContext?.pending || false;
   const matching = scopeError || scopePending ? [] : taskCollection?.files || matchingResult.files;
+  const unfilteredFiles = useMemo(() => {
+    if (scopeError || scopePending) return [];
+    const scoped = options.taskContext
+      ? collectTasks(scopedFiles, options.projectId ? 'all' : options.taskContext.scope, options.taskContext.today, options.taskContext.watched, configuration, options.taskContext.actorId).files
+      : scopedFiles;
+    return scoped.filter(file => matchesArchive(file, prefs.archived));
+  }, [scopeError, scopePending, scopedFiles, options.taskContext, options.projectId, configuration, prefs.archived]);
   const scopeCounts = useMemo<TaskScopeCounts>(() => Object.fromEntries(taskScopes.map(scope => [scope, options.overdue && !options.taskContext?.today || scope === 'important' && !options.taskContext?.watched || scope === 'mine' && (!options.taskContext?.today || !options.taskContext.actorId) ? null : collectTasks(matchingResult.files, scope, options.taskContext?.today || null, options.taskContext?.watched || null, configuration, options.taskContext?.actorId).files.length])) as TaskScopeCounts, [matchingResult.files, options.overdue, options.taskContext, configuration]);
   const graphQuery = useMemo<GraphQuery>(() => {
     let scoped: QueryExpression | undefined;
@@ -686,9 +699,20 @@ export function useWorkspaceController(options: ControllerOptions): WorkspaceCon
     }
     setCreateStatus(status); setError(''); setRequestDiagnostics([]);
   }
-  const viewProps: ViewProps = { files: matching, allFiles: config.layout === 'graph' ? files : projected, config, configuration, archiveFilter: prefs.archived, selectedId, draftIds, graphSource, graphQuery, graphRefreshKey, renderContextMenu: renderCollectionContextMenu, en: options.en, canEdit, canLifecycle: canManageLifecycle, onLifecycle: (id, action) => { const file = files.find(candidate => candidate.id === id); if (file) void lifecycle(file, action); }, onRequestDelete: id => { const file = files.find(candidate => candidate.id === id); if (file && canManageLifecycle(id)) { setDeleteTarget(file); setDeleteConfirmation(''); setError(''); setRequestDiagnostics([]); } }, onSelect: select, onInspect: inspect, onOpenPage: id => { const file = files.find(candidate => candidate.id === id); if (file) options.onNavigateEntity(file); }, onPatch: patch, onCreate: options.canWrite && !configurationInvalid && !busy && !accessError && !query.isError ? openCreate : undefined, onMove: options.canWrite && activeView && !configurationInvalid && !busy && !writesBlocked && (!options.taskContext || options.taskContext.scope === 'all') ? moveItem : undefined };
+  const viewProps: ViewProps = { files: matching, allFiles: config.layout === 'graph' ? files : projected, unfilteredFiles, config, configuration, archiveFilter: prefs.archived, selectedId, draftIds, graphSource, graphQuery, graphRefreshKey, renderContextMenu: renderCollectionContextMenu, en: options.en, canEdit, canLifecycle: canManageLifecycle, onLifecycle: (id, action) => { const file = files.find(candidate => candidate.id === id); if (file) void lifecycle(file, action); }, onRequestDelete: id => { const file = files.find(candidate => candidate.id === id); if (file && canManageLifecycle(id)) { setDeleteTarget(file); setDeleteConfirmation(''); setError(''); setRequestDiagnostics([]); } }, onSelect: select, onInspect: inspect, onOpenPage: id => { const file = files.find(candidate => candidate.id === id); if (file) options.onNavigateEntity(file); }, onPatch: patch, onCreate: options.canWrite && !configurationInvalid && !busy && !accessError && !query.isError ? openCreate : undefined, onMove: options.canWrite && activeView && !configurationInvalid && !busy && !writesBlocked && (!options.taskContext || options.taskContext.scope === 'all') ? moveItem : undefined };
   viewProps.renderPerson = (userId, file) => createElement(HumanIdentity, { userId, projectId: file.entity.entity === 'project' ? file.id : file.entity.project, size: 20 });
   viewProps.renderCardPerson = (userId, file) => userId ? createElement(HumanIdentity, { userId, projectId: file.entity.entity === 'project' ? file.id : file.entity.project, size: 20, showName: false }) : null;
+  viewProps.boardLaneWidth = prefs.boardLaneWidth;
+  viewProps.collapsedBoardGroups = prefs.collapsedBoardGroups;
+  viewProps.onToggleBoardGroup = key => setPrefs(old => {
+    const collapsed = old.collapsedBoardGroups ?? [];
+    return {
+      ...old,
+      collapsedBoardGroups: collapsed.includes(key)
+        ? collapsed.filter(value => value !== key)
+        : [...collapsed, key],
+    };
+  });
   async function lifecycle(file: FileRecord, action: 'archive' | 'restore' | 'delete') {
     if (!canManageLifecycle(file.id)) return;
     setBusy(file.id); setError(''); setRequestDiagnostics([]);

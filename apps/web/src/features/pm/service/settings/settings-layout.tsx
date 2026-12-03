@@ -57,6 +57,9 @@ const components: Record<SettingsPageSlug, ComponentType<SettingsPageProps>> = {
 
 const groupIcons = { general: Settings2, workspace: UsersRound, notifications: Bell, personal: UserRound, security: ShieldCheck, billing: CreditCard, integrations: Blocks, "agent-extensions": Puzzle }
 
+const visibleSettingsPages = settingsPages
+const visibleSettingsGroups = settingsGroups
+
 export function SettingsRoute({ mode }: SettingsPageProps) {
   return mode === "service" ? <ServiceGuard><SettingsLayout mode={mode} /></ServiceGuard> : <SettingsLayout mode={mode} />
 }
@@ -66,7 +69,7 @@ function SettingsLayout({ mode }: SettingsPageProps) {
   const { workspaceSlug = "", settingsPage = "general" } = useParams()
   const navigate = useNavigate()
   const scroller = useRef<HTMLDivElement>(null)
-  const page = settingsPages.find(item => item.slug === settingsPage)
+  const page = visibleSettingsPages.find(item => item.slug === settingsPage)
   const Page = page ? components[page.slug] : null
   const root = `${mode === "lab" ? "/lab/pm" : "/pm"}/${encodeURIComponent(workspaceSlug)}/settings`
   useEffect(() => { scroller.current?.scrollTo({ top: 0 }) }, [settingsPage])
@@ -89,18 +92,18 @@ function SettingsLayout({ mode }: SettingsPageProps) {
             <span className="sr-only">{t("设置页面", "Settings page")}</span>
             <RadixSelect aria-label={t("设置页面", "Settings page")} value={page?.slug ?? ""} onChange={event => navigate(`${root}/${event.target.value}`)} className="h-11 w-full rounded-control border bg-surface px-3 focus-visible:ring-2 focus-visible:ring-ring">
               {!page && <option value="" disabled>{t("选择页面", "Choose page")}</option>}
-              {settingsGroups.map(group => <optgroup key={group.id} label={t(group.zh, group.en)}>
-                {settingsPages.filter(item => item.group === group.id).map(item => <option key={item.slug} value={item.slug}>{t(item.zh, item.en)}</option>)}
+              {visibleSettingsGroups.map(group => <optgroup key={group.id} label={t(group.zh, group.en)}>
+                {visibleSettingsPages.filter(item => item.group === group.id).map(item => <option key={item.slug} value={item.slug}>{t(item.zh, item.en)}</option>)}
               </optgroup>)}
             </RadixSelect>
           </label>
           <div className="md:sticky md:top-0 md:max-h-[calc(100dvh-7rem)] md:overflow-y-auto md:pr-2">
             <nav aria-label={t("设置导航", "Settings navigation")} className="hidden space-y-5 md:block">
-              {settingsGroups.map(group => {
+              {visibleSettingsGroups.map(group => {
                 const Icon = groupIcons[group.id]
                 return <section key={group.id} aria-labelledby={`settings-group-${group.id}`}>
                   <h2 id={`settings-group-${group.id}`} className="mb-1 flex items-center gap-2 px-3 text-xs font-medium text-muted-foreground"><Icon aria-hidden="true" className="size-3.5" />{t(group.zh, group.en)}</h2>
-                  <div className="space-y-0.5">{settingsPages.filter(item => item.group === group.id).map(({ slug, zh, en }) => <Link key={slug} to={`${root}/${slug}`} aria-current={slug === settingsPage ? "page" : undefined} className={`flex min-h-9 items-center rounded-control px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-ring ${slug === settingsPage ? "settings-nav-current font-medium" : "text-muted-foreground hover:bg-surface-hover hover:text-foreground"}`}>{t(zh, en)}</Link>)}</div>
+                  <div className="space-y-0.5">{visibleSettingsPages.filter(item => item.group === group.id).map(({ slug, zh, en }) => <Link key={slug} to={`${root}/${slug}`} aria-current={slug === settingsPage ? "page" : undefined} className={`flex min-h-9 items-center rounded-control px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-ring ${slug === settingsPage ? "settings-nav-current font-medium" : "text-muted-foreground hover:bg-surface-hover hover:text-foreground"}`}>{t(zh, en)}</Link>)}</div>
                 </section>
               })}
             </nav>

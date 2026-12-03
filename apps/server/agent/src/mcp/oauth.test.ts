@@ -104,6 +104,15 @@ test('explicit private HTTP PM transport supports OAuth without becoming a publi
   assert.equal((await app.request(`${origin}/.well-known/oauth-authorization-server`)).status, 503);
   assert.equal(calls, before, 'A private transport opt-in is never an OAuth issuer opt-in');
 });
+test('authorization redirect uses the extracted Agent consent page', async () => {
+  const { authorization } = await authorize();
+  const response = await app.request(`${origin}/oauth/mcp/authorize?${new URLSearchParams(authorization)}`, { redirect: 'manual' });
+  assert.equal(response.status, 302);
+  const location = response.headers.get('location') ?? '';
+  assert.match(location, /^\/agent\/connect-agent\?/);
+  assert.equal(new URL(location, origin).searchParams.get('client_id'), authorization.client_id);
+  assert.equal(new URL(location, origin).searchParams.get('state'), authorization.state);
+});
 test('PM authority cannot escape the configured service origin through a request path', async () => {
   process.env.PM_API_URL = 'http://custom-pm.internal:7411';
   process.env.MCP_INTERNAL_HTTP_ORIGINS = JSON.stringify([process.env.PM_API_URL]);

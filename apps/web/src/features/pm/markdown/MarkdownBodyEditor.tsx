@@ -5,6 +5,8 @@ import { EditorView } from '@codemirror/view';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { Markdown } from '@tiptap/markdown';
+import { WikiLink } from './visual-markdown-extensions';
+import { visualSafe } from './visual-markdown-safety';
 import {
   Bold, Code2, Eye, Heading2, Heading3, Italic, List, ListOrdered, Quote,
   Redo2, Strikethrough, Undo2,
@@ -43,6 +45,7 @@ function VisualMarkdownEditor({ value, disabled, en, placeholder, onChange }: {
         codeBlock: { HTMLAttributes: { spellcheck: 'false' } },
       }),
       Markdown,
+      WikiLink,
     ],
     content: value,
     contentType: 'markdown',
@@ -118,30 +121,6 @@ function VisualMarkdownEditor({ value, disabled, en, placeholder, onChange }: {
 }
 
 /**
- * The visual editor intentionally covers the common Markdown subset. Content
- * that depends on syntax it cannot round-trip (tables, images, checklists,
- * wiki links, raw HTML, math, fenced languages) opens in source mode instead
- * of being silently rewritten.
- */
-const visualUnsafe: RegExp[] = [
-  /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/m,
-  /^\s*[-*+]\s+\[[ xX]\]/m,
-  /!\[[^\]]*\]\([^)]*\)/,
-  /^\s*\[[^\]]+\]:\s+\S+/m,
-  /<\/?[a-z][^>]*>/i,
-  /\$\$|\\\(|\\\[/,
-  /\[\^[^\]]+\]/,
-  /^\s*```\s*[^\s`]/m,
-  /^>\s*\[!/m,
-  /\[\[/,
-  /\^[\w-]+\s*$/m,
-];
-
-function visualSafe(value: string) {
-  return !visualUnsafe.some(pattern => pattern.test(value));
-}
-
-/**
  * The document body is stored as Markdown in one place. Visual mode and source
  * mode are two views of that value, never separate task facts.
  */
@@ -154,6 +133,13 @@ export function MarkdownBodyEditor({ value, disabled, en, onChange }: {
   const safe = visualSafe(value);
   const [mode, setMode] = useState<'visual' | 'source'>(safe ? 'visual' : 'source');
   useEffect(() => { if (!safe) setMode('source'); }, [safe]);
+  // The Markdown serializer normalizes a single leading or trailing blank
+  // line. Keep the exact outer newlines outside the editor so switching views
+  // never rewrites the saved source.
+  const leading = /^\n+/.exec(value)?.[0] ?? '';
+  const inner = value.slice(leading.length);
+  const trailing = /\n+$/.exec(inner)?.[0] ?? '';
+  const visualValue = inner.slice(0, inner.length - trailing.length);
   const placeholder = en ? 'Write a description. Markdown is preserved.' : '写点什么，支持 Markdown。';
   return <section className="doc-body" aria-label={en ? 'Task description' : '任务描述'}>
     <div className="doc-body-bar">
@@ -165,7 +151,7 @@ export function MarkdownBodyEditor({ value, disabled, en, onChange }: {
       </div>
     </div>
     {mode === 'visual'
-      ? <VisualMarkdownEditor key="visual" value={value} disabled={disabled} en={en} placeholder={placeholder} onChange={onChange} />
+      ? <VisualMarkdownEditor key="visual" value={visualValue} disabled={disabled} en={en} placeholder={placeholder} onChange={next => onChange(`${leading}${next}${trailing}`)} />
       : <div className="doc-source">
         <CodeMirror
           value={value}

@@ -20,16 +20,18 @@ const secretEnvironment = {
 };
 const workspaceDirectories = {
   '@pm/web': 'apps/web',
+  '@pm/agent-web': 'apps/agent-web',
   '@agent-workspace/contracts': 'packages/agent-contracts',
   '@agent-workspace/client-runtime': 'packages/agent-client-runtime',
   '@agent-workspace/server': 'apps/server/agent',
   '@agent-workspace/marketing': 'apps/marketing',
   '@agent-workspace/cc-switch-host': 'apps/server/cc-switch-host',
 };
-const lintTasks = ['//#lint', '//#lint:gateway', '//#lint:agent', '@pm/web#lint', '//#lint:ci', '//#lint:upstream'];
+const lintTasks = ['//#lint', '//#lint:gateway', '//#lint:agent', '@pm/web#lint', '@pm/agent-web#lint', '//#lint:ci', '//#lint:upstream'];
 const buildTasks = [
   '@agent-workspace/contracts#build', '@agent-workspace/client-runtime#build', '@agent-workspace/client-runtime#typecheck',
   '//#typecheck', '//#build', '@agent-workspace/server#build', '@pm/web#build',
+  '@pm/agent-web#typecheck', '@pm/agent-web#build',
   '@agent-workspace/marketing#typecheck', '@agent-workspace/marketing#build',
 ];
 const generatedDirectories = new Map([
@@ -38,6 +40,7 @@ const generatedDirectories = new Map([
   ['//#build', ['dist']],
   ['@agent-workspace/server#build', ['apps/server/agent/dist']],
   ['@pm/web#build', ['apps/web/dist']],
+  ['@pm/agent-web#build', ['apps/agent-web/dist']],
   ['@agent-workspace/marketing#build', ['apps/marketing/.astro', 'apps/marketing/dist']],
   ['@agent-workspace/cc-switch-host#build', ['apps/server/cc-switch-host/dist']],
 ]);
@@ -79,6 +82,7 @@ async function fixture(t, { pnpmVersion = '11.9.0', turboVersion = '2.11.10', tu
     '//#lint:gateway': { inputs: ['apps/server/gateway.ts'] },
     '//#lint:agent': { inputs: ['apps/server/agent/**', '!**/node_modules/**', '!**/.turbo/**', '!**/.local/**', '!**/.env.*'] },
     '@pm/web#lint': { inputs: ['src/**', '!**/.local/**', '!**/.env.*'] },
+    '@pm/agent-web#lint': { inputs: ['src/**', '!**/.local/**', '!**/.env.*'] },
     '//#lint:ci': { inputs: ['scripts/probe.mjs'] },
     '//#lint:upstream': { inputs: ['scripts/upstream-sync/**'] },
     ...Object.fromEntries([...buildTasks, '@agent-workspace/cc-switch-host#build'].map(task => {
@@ -441,7 +445,7 @@ test('uncacheable export dry reports its reason without executing tasks, and bui
   await access(path.join(f.root, 'tasks-executed.jsonl'));
 });
 
-test('full build baseline retains all nine original leaves in order without Git or native Turbo', async t => {
+test('full build baseline retains all eleven original leaves in order without Git or native Turbo', async t => {
   const f = await fixture(t, { gitLayout: 'none', installTurbo: false });
   await f.run(['--baseline', '--stage', 'build']);
   assert.deepEqual((await f.invocations('pnpm')).map(command => command.args), [
@@ -451,6 +455,8 @@ test('full build baseline retains all nine original leaves in order without Git 
     ['typecheck'], ['build'],
     ['--filter', '@agent-workspace/server', 'build'],
     ['--filter', '@pm/web', 'build'],
+    ['--filter', '@pm/agent-web', 'typecheck'],
+    ['--filter', '@pm/agent-web', 'build'],
     ['--filter', '@agent-workspace/marketing', 'typecheck'],
     ['--filter', '@agent-workspace/marketing', 'build'],
   ]);

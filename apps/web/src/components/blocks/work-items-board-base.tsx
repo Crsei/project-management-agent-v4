@@ -20,6 +20,7 @@ export type BoardProps<T> = GroupedListProps<T> & {
   getItemRevision?: (item: T) => number
   getItemLabel: (item: T) => string
   announcement?: string
+  renderEmptyGroup?: (group: GroupSnapshot) => ReactNode
 }
 export function BoardColumn({
   children,
@@ -37,6 +38,7 @@ export function BoardColumn({
       className={styles.column}
       data-board-group={group.key}
       data-collapsed={collapsed}
+      data-empty={group.loadedCount === 0 || undefined}
       aria-label={group.label}
     >
       {header}
@@ -75,6 +77,7 @@ export function Board<T>({
   getItemRevision,
   getGroupIcon,
   renderItem,
+  renderEmptyGroup,
   collapsedGroupIds = [],
   onToggleGroup,
   onCreateInGroup,
@@ -371,6 +374,7 @@ export function Board<T>({
                     )
                   })}
                 </ul>
+                {group.loadedCount === 0 && renderEmptyGroup?.(group)}
               </GroupBody>
             </BoardColumn>
           </div>

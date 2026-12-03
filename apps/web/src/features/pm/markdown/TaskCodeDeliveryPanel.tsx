@@ -1,20 +1,37 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { GitPullRequest } from 'lucide-react';
 import type { ProviderInstance, ProvidersResponse } from '@agent-workspace/contracts/provider';
-import { workspaceClient } from '@agent/src/network';
+import { workspaceClient } from '@/lib/agent-client';
 import type { DeliveryAction, DeliveryScope, DeliveryTree, TaskCodeDelivery } from '../../../../../../packages/contracts/src/task-code-delivery';
-import { usePmAgentPanel } from '../agent/agent-panel-context';
+import { useOptionalPmAgentPanel } from '../agent/agent-panel-context';
 import './task-code-delivery.css';
 import { RadixSelect } from "@/components/ui/radix-select"
 import { executionSelectionSchema, type ExecutionSelection } from '@agent-workspace/contracts/chat';
-import { ExecutionSelectionField } from '@agent/src/pm/execution-workspace';
+import { ExecutionSelectionField } from '@/features/pm/agent/execution-workspace';
 import { TaskExecutionBriefPanel } from './TaskExecutionBriefPanel';
 import { guidanceReadFailure } from './task-brief-presentation';
 
 type Inspection = { delivery: TaskCodeDelivery; tree: DeliveryTree | null; taskChanged: boolean };
-type Props = DeliveryScope & { revision: string; disabled: boolean; en: boolean };
+type Props = DeliveryScope & { revision: string; disabled: boolean; en: boolean; openRequest?: number };
+const deliveryStepLabels: Record<TaskCodeDelivery['step'], [string, string]> = {
+  preparing: ['Preparing branch', '准备分支'],
+  ready: ['Ready to develop', '可以开发'],
+  developing: ['Agent developing', 'Agent 开发中'],
+  developed: ['Developed, needs validation', '已开发，待验证'],
+  tested: ['Validated, ready to commit', '已验证，待提交'],
+  committed: ['Committed, ready to push', '已提交，待推送'],
+  pushed: ['Pushed, ready for PR', '已推送，待创建 PR'],
+  pr: ['Draft PR created', '已创建 Draft PR'],
+};
+const deliveryStepLabel = (step: TaskCodeDelivery['step'], en: boolean) => {
+  const labels = deliveryStepLabels[step] ?? [step, step];
+  return en ? labels[0] : labels[1];
+};
 export function TaskCodeDeliveryPanel(props: Props) {
-  const { workspaceId, projectId, taskId, revision, disabled, en } = props;
-  const panel = usePmAgentPanel();
+  const { workspaceId, projectId, taskId, revision, disabled, en, openRequest = 0 } = props;
+  const panel = useOptionalPmAgentPanel();
+  const details = useRef<HTMLDetailsElement>(null);
+  const pendingFocus = useRef(false);
   const [expanded, setExpanded] = useState(false);
   const [inspection, setInspection] = useState<Inspection | null>(null);
   const [providers, setProviders] = useState<ProviderInstance[]>([]);
@@ -55,9 +72,20 @@ export function TaskCodeDeliveryPanel(props: Props) {
     return response.items[0] ? inspect(response.items[0].id) : null;
   };
   useEffect(() => {
-    if (!expanded) return;
     const epoch = ++generation.current;
     setBusy(true); setError('');
+    if (!expanded) {
+      void workspaceClient.json<{ items: TaskCodeDelivery[] }>(`/api/task-deliveries?${new URLSearchParams({ workspaceId, projectId, taskId })}`, { signal: AbortSignal.timeout(20000) })
+        .then(response => {
+          if (generation.current !== epoch) return;
+          const delivery = response.items[0] ?? null;
+          setInspection(delivery ? { delivery, tree: null, taskChanged: false } : null);
+          setLoaded(true);
+        })
+        .catch(reason => { if (generation.current === epoch) reportError(reason); })
+        .finally(() => { if (generation.current === epoch) setBusy(false); });
+      return () => { generation.current += 1; };
+    }
     setProviderWarning('正在读取 Provider，不影响分支准备。');
     void workspaceClient.json<ProvidersResponse>('/api/providers', { signal: AbortSignal.timeout(20000) }).then(catalog => {
       if (generation.current === epoch) { setProviders(catalog.providers); setProviderWarning(''); }
@@ -67,8 +95,25 @@ export function TaskCodeDeliveryPanel(props: Props) {
       setInspection(value); setLoaded(true);
     }).catch(reason => { if (generation.current === epoch) reportError(reason); }).finally(() => { if (generation.current === epoch) setBusy(false); });
     return () => { generation.current += 1; };
-    // Scope changes remount this component; closing invalidates outstanding reads.
-  }, [expanded]);
+    // The collapsed summary reads the receipt once; expanding refreshes the receipt and tree.
+  }, [expanded, projectId, revision, taskId, workspaceId]);
+  useEffect(() => {
+    if (!openRequest) return;
+    const node = details.current;
+    if (!node) return;
+    if (!node.open) node.open = true;
+    pendingFocus.current = true;
+    if (!expanded) { setExpanded(true); return; }
+    if (busy) return;
+    node.scrollIntoView({ block: 'start' });
+    const timer = window.setTimeout(() => {
+      pendingFocus.current = false;
+      const target = node.querySelector<HTMLElement>(`#task-delivery-base-${taskId}`)
+        ?? node.querySelector<HTMLElement>('.task-delivery-content input, .task-delivery-content [data-slot="select-trigger"], .task-delivery-content button');
+      target?.focus({ preventScroll: true });
+    }, 50);
+    return () => window.clearTimeout(timer);
+  }, [busy, expanded, openRequest, taskId]);
   const perform = async (action: DeliveryAction) => {
     if (!v || busy || action.action === 'new-session' && !executionReady) return;
     const epoch = generation.current;
@@ -98,8 +143,24 @@ export function TaskCodeDeliveryPanel(props: Props) {
     setBusy(true); setError('');
     try { setInspection(await load()); setLoaded(true); } catch (reason) { reportError(reason); } finally { setBusy(false); }
   };
-  return <details className="task-code-delivery" onToggle={event => setExpanded(event.currentTarget.open)}>
-    <summary>{t('Code delivery · GitHub', '代码交付 · GitHub')}</summary>
+  const feedback = v?.feedback;
+  const checks = feedback?.checks ?? [];
+  const passedChecks = checks.filter(check => check.conclusion === 'success' || check.status === 'success').length;
+  const failedChecks = checks.filter(check => ['failure', 'cancelled', 'timed_out', 'action_required'].includes(check.conclusion ?? '')).length;
+  const summary = !loaded
+    ? busy ? t('Reading…', '读取中…') : t('Not started', '未开始')
+    : error && !v
+      ? t('Unavailable', '不可用')
+      : !v
+        ? t('Not started', '未开始')
+        : v.pr
+          ? `${feedback?.draft === false ? 'PR' : 'Draft PR'} #${v.pr.number}${feedback ? ` · ${feedback.state}` : ''}${checks.length ? ` · CI ${passedChecks}/${checks.length}${failedChecks ? ` · ${failedChecks} ${t('failing', '失败')}` : ''}` : ''}`
+          : `${deliveryStepLabel(v.step, en)}${v.pending ? ` · ${t('unconfirmed', '待确认')}` : ''}`;
+  return <details ref={details} className="task-code-delivery" id={`task-delivery-${taskId}`} onToggle={event => setExpanded(event.currentTarget.open)}>
+    <summary>
+      <span className="task-delivery-title"><GitPullRequest size={14} aria-hidden="true" />{t('Code delivery · GitHub', '代码交付 · GitHub')}</span>
+      <span className="task-delivery-summary" data-state={v?.pr ? (feedback?.state ?? 'open') : v ? 'progress' : error ? 'error' : 'empty'} title={summary}>{summary}</span>
+    </summary>
     {expanded && <div className="task-delivery-content">
       <p>{t('Task → branch → Agent & tests → Draft PR → CI / review evidence. No automatic merge, deployment or task completion.', '任务 → 独立分支 → Agent 开发与测试 → Draft PR → CI／评审证据。不自动合并、部署或完成任务。')}</p>
       <small>{t('Trusted local CLI execution, not a security sandbox. Chat storage is still provisional.', '这是受信任的本机 CLI 执行，不是安全沙箱。会话与持久化仍暂沿用 Agent Chat，尚未统一设计。')}</small>
@@ -112,7 +173,7 @@ export function TaskCodeDeliveryPanel(props: Props) {
       <p>{t('PM business target', 'PM 业务目标')}: <code>{workspaceId} / {projectId} / {taskId}</code></p>
       <ExecutionSelectionField value={selectedExecution} allowChatOnly={false} disabled={blocked} onChange={setExecutionSelection} onAvailabilityChange={reportExecutionAvailability} />
       {!executionReady && <p role="status">{t('Select an available Agent Workspace folder explicitly. Missing, replaced, or old directory selections cannot execute; no folder or replacement session is chosen automatically. Closing or renaming a Workspace does not change existing execution bindings. PM document storage is not a source repository.', '请明确选择可用的 Agent Workspace 文件夹。缺失、被替换或旧版目录配置不能执行；不会自动选择目录或替换会话。关闭或重命名 Workspace 不改变已有执行绑定；PM 文档存储不是源码仓库。')}</p>}
-      {!v && <><label>{t('Remote base branch', '远端基准分支')}<input value={baseBranch} onChange={e => setBaseBranch(e.target.value)} placeholder={t('Enter the actual remote branch', '填写实际远端分支')} disabled={busy} /></label><button type="button" disabled={!loaded || blocked || !baseBranch.trim() || !executionReady} onClick={() => void prepare()}>{t('Create development branch', '创建独立开发分支')}</button></>}
+      {!v && <><label>{t('Remote base branch', '远端基准分支')}<input id={`task-delivery-base-${taskId}`} value={baseBranch} onChange={e => setBaseBranch(e.target.value)} placeholder={t('Enter the actual remote branch', '填写实际远端分支')} /></label><button type="button" disabled={!loaded || blocked || !baseBranch.trim() || !executionReady} onClick={() => void prepare()}>{t('Create development branch', '创建独立开发分支')}</button></>}
       {v && <>
         <TaskExecutionBriefPanel workspaceId={workspaceId} projectId={projectId} taskId={taskId} deliveryId={v.id} revision={revision} observationVersion={v.version} en={en} originalHref={`#task-delivery-operations-${v.id}`} onAccessFailure={reportError} />
         <dl><dt>{t('Stage', '阶段')}</dt><dd>{v.step}{v.pending ? ` · ${v.pending.action} ${t('unconfirmed', '待确认')}` : ''}</dd><dt>{t('Branch', '分支')}</dt><dd><code>{v.git?.branch ?? '—'}</code></dd><dt>{t('Working directory', '工作目录')}</dt><dd><code>{v.git?.directory ?? '—'}</code></dd><dt>HEAD</dt><dd><code>{tree?.head ?? v.head ?? '—'}</code></dd></dl>
@@ -120,7 +181,7 @@ export function TaskCodeDeliveryPanel(props: Props) {
         <label>Provider<RadixSelect value={providerId} disabled={!canDevelop} onChange={e => { setProviderId(e.target.value); setModel(''); }}><option value="">{t('Choose a configured Provider', '选择现有 Provider')}</option>{providers.map(p => <option key={p.instanceId} value={p.instanceId} disabled={!p.enabled || !p.configured || !p.nativeSessionReady}>{p.label}{!p.enabled || !p.configured || !p.nativeSessionReady ? ` · ${t('not ready', '未就绪')}` : ''}</option>)}</RadixSelect></label>
         <label>{t('Model', '模型')}<RadixSelect value={model} disabled={!canDevelop || !provider} onChange={e => setModel(e.target.value)}><option value="">{t('Choose a model', '选择模型')}</option>{provider?.models.map(m => <option key={m.id} value={m.id} disabled={!!m.disabledReason}>{m.label}</option>)}</RadixSelect></label>
         <button type="button" disabled={!canDevelop || !model || !provider?.nativeSessionReady} onClick={() => { if (window.confirm(t('Start the selected Provider? Codex may write/test only in this task worktree; network and out-of-scope permission requests remain denied. Commit, push and PR require separate confirmation.', '使用所选 Provider 开发？仅授权此任务 worktree 写入和测试；网络与越界权限请求仍拒绝，提交／推送／PR 仍需分别确认。'))) void perform({ action: 'develop', providerInstanceId: providerId, model, ...(provider?.driver === 'codex' ? { allowWorktreeWrite: true as const } : {}) }); }}>{t('Start Agent development', '启动 Agent 开发')}</button>
-        {v.threadId && <button type="button" onClick={() => { panel.openPanel({ workspaceId, projectId, taskId, title: v.title }); panel.setThreadId(v.threadId); }}>{t('View Agent conversation', '查看 Agent 会话')}</button>}
+        {v.threadId && panel && <button type="button" onClick={() => { panel.openPanel({ workspaceId, projectId, taskId, title: v.title }); panel.setThreadId(v.threadId); }}>{t('View Agent conversation', '查看 Agent 会话')}</button>}
         <p>{t('Generation', 'Agent 执行')}: {v.generationStatus ?? (v.generationId ? t('Refresh for current state', '请刷新查看状态') : '—')}</p>
         <label>{t('Validation command (explicit local execution; do not enter secrets)', '验证命令（显式本机执行，勿填写秘密）')}<input value={command} onChange={e => setCommand(e.target.value)} disabled={blocked} placeholder="pnpm test" /></label>
         <button type="button" disabled={blocked || !['developed', 'tested'].includes(v.step) || !command.trim()} onClick={() => { if (window.confirm(`${t('Execute in the delivery worktree (120 second limit)?', '在交付工作目录执行以下命令（上限 120 秒）？')}\n${command}`)) void perform({ action: 'test', command, confirm: true }); }}>{t('Run validation', '运行验证')}</button>
@@ -131,8 +192,13 @@ export function TaskCodeDeliveryPanel(props: Props) {
           <button type="button" disabled={blocked || v.step !== 'committed'} onClick={() => { if (v.head && window.confirm(`${t('Push this commit to', '确认推送此提交到')} ${v.git?.owner}/${v.git?.repo} · ${v.git?.branch}\n${v.head}`)) void perform({ action: 'push', head: v.head, confirm: true }); }}>{t('Confirm push', '确认推送')}</button>
           <button type="button" disabled={blocked || v.step !== 'pushed'} onClick={() => { if (v.head && window.confirm(t('Create a Draft PR for this delivery? It will not merge or complete the task.', '确认为本次交付创建 Draft PR？不会自动合并或完成任务。'))) void perform({ action: 'draft-pr', head: v.head, confirm: true }); }}>{t('Create Draft PR', '创建 Draft PR')}</button>
         </div>
-        {v.pr && <p><a href={v.pr.url} target="_blank" rel="noreferrer">Draft PR #{v.pr.number}</a> · {t('Use Refresh to fetch CI and review evidence.', '点击刷新获取 CI 与评审结果。')}</p>}
-        {v.feedback && <section aria-label={t('GitHub evidence', 'GitHub 证据')}><h4>GitHub · {v.feedback.state}</h4><p>{t('Snapshot', '快照')}: {v.feedback.observedAt} · <code>{v.feedback.head}</code></p>{v.feedback.head !== v.head && <p role="alert">{t('Remote HEAD changed; local validation does not cover this version.', '远端 HEAD 已变化，本地验证不覆盖当前版本。')}</p>}{!v.feedback.checks.length ? <p>{t('No CI checks found. This is not a pass.', '未发现 CI 检查，不代表通过。')}</p> : <ul>{v.feedback.checks.map((check, i) => <li key={`${check.name}-${i}`}>{check.name}: {check.status} / {check.conclusion ?? 'pending'}</li>)}</ul>}{!v.feedback.reviews.length ? <p>{t('No reviews yet.', '暂无评审。')}</p> : <ul>{v.feedback.reviews.map(review => <li key={review.id}>{review.author}: {review.state} · {review.commit === v.feedback!.head ? t('current HEAD', '当前 HEAD') : t('older HEAD', '旧版本')}<p>{review.body}</p></li>)}</ul>}</section>}
+        {v.pr && <section className="task-delivery-pr" aria-label={t('GitHub pull request', 'GitHub 拉取请求')}>
+          <header><h4><GitPullRequest size={15} aria-hidden="true" />{t('Pull request', '拉取请求')}</h4><span data-state={feedback?.state ?? 'open'}>{feedback ? `${feedback.state}${feedback.draft ? ` · ${t('Draft', '草稿')}` : ''}` : t('Created', '已创建')}</span></header>
+          <p><a href={v.pr.url} target="_blank" rel="noreferrer">#{v.pr.number} · {v.title}</a></p>
+          <p>{t('Head', '提交')} <code>{v.head?.slice(0, 12) ?? '—'}</code> · {t('Base', '基准')} <code>{v.git?.baseBranch ?? '—'}</code></p>
+          {!feedback && <p>{t('Refresh to fetch CI checks and reviews from GitHub.', '点击刷新获取 GitHub CI 与评审结果。')}</p>}
+        </section>}
+        {v.feedback && <section className="task-delivery-feedback" aria-label={t('GitHub evidence', 'GitHub 证据')}><h4>{t('CI and review evidence', 'CI 与评审证据')}</h4><p>{t('Snapshot', '快照')}: {v.feedback.observedAt} · <code>{v.feedback.head}</code></p>{v.feedback.head !== v.head && <p role="alert">{t('Remote HEAD changed; local validation does not cover this version.', '远端 HEAD 已变化，本地验证不覆盖当前版本。')}</p>}{!v.feedback.checks.length ? <p>{t('No CI checks found. This is not a pass.', '未发现 CI 检查，不代表通过。')}</p> : <ul>{v.feedback.checks.map((check, i) => <li key={`${check.name}-${i}`}>{check.name}: {check.status} / {check.conclusion ?? 'pending'}</li>)}</ul>}{!v.feedback.reviews.length ? <p>{t('No reviews yet.', '暂无评审。')}</p> : <ul>{v.feedback.reviews.map(review => <li key={review.id}>{review.author}: {review.state} · {review.commit === v.feedback!.head ? t('current HEAD', '当前 HEAD') : t('older HEAD', '旧版本')}<p>{review.body}</p></li>)}</ul>}</section>}
       </>}
     </div>}
   </details>;

@@ -26,7 +26,7 @@ import type { ContextTransfer } from "@agent-workspace/contracts/durable";
 import type { McpAppProducingIdentity } from "@agent-workspace/contracts/mcp-apps";
 import { closeMcpAppSession } from "../mcp-apps/live.ts";
 import { assertMcpThread, mcpIdentityFromHeaders } from "../mcp/identity.ts";
-import { createPmVisibilityProjector, pmPayloadTargets, recordPmContentProvenance, recordPmQuoteProvenance } from "../pm-visibility.ts";
+import { createPmVisibilityProjector, pmPayloadTargets, recordPmContentProvenance, recordPmQuoteProvenance, type PmVisibilityProjector } from "../pm-visibility.ts";
 import { beginThreadUsage, getThreadUsage, recordNativeUsage, updateUsageSession } from "../usage/ledger.ts";
 import { recordUsageLaunch, recordUsageLaunchSession } from "../usage/service-tiers.ts";
 import {
@@ -42,6 +42,9 @@ import { resolveProviderModelOptions } from "../providers/catalog.ts";
 import { getStoredInstance } from "../providers/instances.ts";
 import { listRuns, withThreadExecution } from "./engine.ts";
 import { consumeTransfers, getThreadFork, TRANSFERS } from "./transfers.ts";
+import { getProviderBinding, markProviderBindingError, providerBindingFromThread, seedProviderBindingFromThread, upsertProviderBinding, type ProviderBinding } from "./provider-bindings.ts";
+import { buildChatContextHandoff, getChatContextHandoff, saveChatContextHandoff, updateChatContextHandoffDelivery, type ChatContextHandoff } from "./context-handoffs.ts";
+import { executionEnvironmentDigest, planChatContext, systemPromptDigest } from "./chat-context-plan.ts";
 import type { ChatRecoveryCandidate } from "../automation/service.ts";
 import { openAutomationGenerationConnectors, type AutomationGenerationConnectors } from "../automation-execution/connectors.ts";
 import { automationRequestForNativeGeneration, getNativeGenerationPmTargetCeiling, isPmAnalysisGeneration } from "../automation-execution/context.ts";
@@ -81,6 +84,7 @@ import {
   updateThread,
   freezeThreadExecution,
   type StoredMessage,
+  type ThreadMetadata,
   assertThreadWritable,
 } from "./threads.ts";
 import {
@@ -855,13 +859,25 @@ export async function submitChat(
   }
   } finally { releaseAdmission(); }
 }
-type NativeHandoffInput = Pick<ChatGeneration, "threadId" | "request" | "executionSnapshot" | "continuationOf" | "nativeSession">;
+type NativeHandoffInput = Pick<ChatGeneration, "threadId" | "request" | "executionSnapshot" | "continuationOf" | "nativeSession" | "inputMessageId">;
 type NativeHandoff = {
   session?: CliSessionOptions; messages: UIMessage[]; includeSystem: boolean;
   handoff: NonNullable<ChatGeneration["handoff"]>;
+  contextPlan?: {
+    strategy: "delta_since_target_last_seen" | "full_thread_summary";
+    boundaryMessageId?: string;
+    binding?: ProviderBinding;
+  };
 };
+function resolveBindingForRuntime(thread: ThreadMetadata, runtime: ProviderRuntime, seed = true): ProviderBinding | undefined {
+  const existing = getProviderBinding(thread.remoteId, runtime.providerInstanceId);
+  if (existing) return existing;
+  // Preflight may inspect the frozen thread but must not mutate capability state.
+  const seeded = seed ? seedProviderBindingFromThread(thread) : providerBindingFromThread(thread);
+  return seeded?.providerInstanceId === runtime.providerInstanceId ? seeded : undefined;
+}
 /** One source of truth for both before-accept byte validation and native dispatch. */
-function nativeHandoff(generation: NativeHandoffInput, runtime: ProviderRuntime, forcePortable = false): NativeHandoff {
+function nativeHandoff(generation: NativeHandoffInput, runtime: ProviderRuntime, forcePortable = false, seedBinding = true): NativeHandoff {
   const thread = getThread(generation.threadId);
   if (!thread) throw new ThreadConflictError("该会话已删除。", "thread_deleted");
   const fork = thread.pendingFork;
@@ -876,15 +892,6 @@ function nativeHandoff(generation: NativeHandoffInput, runtime: ProviderRuntime,
       (!fork.boundary || runtime.capabilities.boundedFork))
     return { session: { fork }, messages: generation.request.messages.slice(-1), includeSystem: true,
       handoff: { mode: "native-fork", reason: "从已保存的原生边界建立分支。" } };
-  const ref = thread.nativeSession;
-  const index = ref && thread.nativeMessageId ? generation.request.messages.findIndex(message => message.id === thread.nativeMessageId) : -1;
-  const modelCompatible = ref?.modelId === runtime.modelId || runtime.capabilities.modelTransition === "native";
-  if (!forcePortable && ref?.providerInstanceId === runtime.providerInstanceId && ref.instanceRevision === runtime.instanceRevision &&
-      sameExecutionIdentity(thread.nativeEnvironment, snapshot?.environment) && compatibleDirectory(ref) &&
-      runtime.capabilities.nativeResume && index >= 0 && modelCompatible &&
-      thread.nativeSystemPrompt === generation.request.system && !generation.continuationOf)
-    return { session: { resume: ref }, messages: generation.request.messages.slice(index + 1), includeSystem: false,
-      handoff: { mode: "native", reason: "同账号原生会话续接；只发送新的回合。" } };
   const previous = generation.continuationOf ? getChatGeneration(generation.continuationOf) : null;
   if (!forcePortable && generation.continuationOf && generation.nativeSession?.providerInstanceId === runtime.providerInstanceId &&
       generation.nativeSession.instanceRevision === runtime.instanceRevision && compatibleDirectory(generation.nativeSession) &&
@@ -894,9 +901,53 @@ function nativeHandoff(generation: NativeHandoffInput, runtime: ProviderRuntime,
       ((generation.nativeSession.modelId ?? previous?.modelId) === runtime.modelId || runtime.capabilities.modelTransition === "native"))
     return { session: { resume: generation.nativeSession }, messages: generation.request.messages.slice(-1), includeSystem: false,
       handoff: { mode: "native", reason: "用户确认后的原生恢复；先核对已有进度，不重放原始任务。" } };
-  return { messages: generation.request.messages, includeSystem: true, handoff: { mode: "portable",
-    reason: forcePortable ? "历史 PM 内容当前不可读或来源无法证明，使用过滤后的历史重建上下文；不重放业务工具。"
-      : ref || fork || previous ? "实例、模型、系统指令、作用域目录或分支边界变化，使用已保存上下文移交。" : "首次使用当前实例。" } };
+  const binding = resolveBindingForRuntime(thread, runtime, seedBinding);
+  const decision = planChatContext({
+    ...(binding ? { binding } : {}),
+    runtime: {
+      providerInstanceId: runtime.providerInstanceId,
+      instanceRevision: runtime.instanceRevision,
+      driver: runtime.driver,
+      modelId: runtime.modelId,
+      capabilities: runtime.capabilities,
+    },
+    currentSystemPromptDigest: systemPromptDigest(generation.request.system ?? ""),
+    currentEnvironmentDigest: executionEnvironmentDigest(snapshot?.environment),
+    currentCwd: snapshot?.path ?? "",
+    branchMessageIds: generation.request.messages.map(message => message.id),
+  });
+  if (!forcePortable && decision.mode === "native") {
+    const index = generation.request.messages.findIndex(message => message.id === decision.boundaryMessageId);
+    const inputIndex = generation.inputMessageId
+      ? generation.request.messages.findIndex(message => message.id === generation.inputMessageId)
+      : generation.request.messages.length - 1;
+    const delta = index >= 0 && inputIndex > index + 1;
+    return {
+      session: { resume: decision.session.resume },
+      messages: generation.request.messages.slice(Math.max(index + 1, inputIndex)),
+      includeSystem: false,
+      handoff: { mode: "native", reason: decision.reason },
+      ...(delta ? { contextPlan: {
+        strategy: "delta_since_target_last_seen" as const,
+        boundaryMessageId: decision.boundaryMessageId,
+        ...(binding ? { binding } : {}),
+      } } : {}),
+    };
+  }
+  const strategy = forcePortable || decision.mode === "handoff" && decision.strategy === "full_thread_summary"
+    ? "full_thread_summary" : "delta_since_target_last_seen";
+  return {
+    messages: generation.request.messages,
+    includeSystem: true,
+    handoff: { mode: "portable",
+      reason: forcePortable ? "历史 PM 内容当前不可读或来源无法证明，使用过滤后的历史重建上下文；不重放业务工具。"
+        : decision.reason },
+    contextPlan: {
+      strategy,
+      ...(decision.mode === "handoff" && decision.boundaryMessageId ? { boundaryMessageId: decision.boundaryMessageId } : {}),
+      ...(binding ? { binding } : {}),
+    },
+  };
 }
 /** Both fresh admission and explicit recovery validate the same projected byte set as dispatch. */
 async function preflightNativeAttachments(
@@ -917,7 +968,7 @@ async function preflightNativeAttachments(
     if (!getThread(transfer.sourceThreadId)) forcePortable = true;
     else forcePortable ||= (await createPmVisibilityProjector(transfer.sourceThreadId, headers)).nativeContextContaminated;
   }
-  const handoff = nativeHandoff({ ...generation, request: { ...generation.request, messages: history.map(toUIMessage) } }, runtime, forcePortable);
+  const handoff = nativeHandoff({ ...generation, request: { ...generation.request, messages: history.map(toUIMessage) } }, runtime, forcePortable, false);
   const selected = new Set(handoff.messages.map(message => message.id));
   const parts: UIMessage["parts"] = [];
   for (const entry of history) if (selected.has(entry.id)) {
@@ -926,12 +977,73 @@ async function preflightNativeAttachments(
   }
   validateChatAttachments(parts, runtime.driver);
 }
-function nativePlan(generation: ChatGeneration, runtime: ProviderRuntime, forcePortable = false) {
+function buildNativeHandoffRecord(
+  generation: ChatGeneration,
+  runtime: ProviderRuntime,
+  plan: NativeHandoff,
+  projector?: PmVisibilityProjector,
+): ChatContextHandoff | undefined {
+  const spec = plan.contextPlan;
+  if (!spec) return undefined;
+  const messages = generation.request.messages;
+  const inputMessageId = generation.inputMessageId ?? [...messages].reverse().find(message => message.role === "user")?.id;
+  if (!inputMessageId) return undefined;
+  const inputIndex = messages.findIndex(message => message.id === inputMessageId);
+  if (inputIndex < 0) return undefined;
+  const boundaryIndex = spec.boundaryMessageId ? messages.findIndex(message => message.id === spec.boundaryMessageId) : -1;
+  const start = spec.strategy === "delta_since_target_last_seen" && boundaryIndex >= 0 ? boundaryIndex + 1 : 0;
+  const covered = messages.slice(start, inputIndex);
+  if (covered.length === 0) return undefined;
+  const generations = listChatGenerations(generation.threadId);
+  const byMessage = new Map<string, string>();
+  // listChatGenerations is newest-first. A regenerated user message belongs to
+  // the newest attempt; older attempts must not contribute abandoned tool items.
+  for (const entry of generations) {
+    if (entry.inputMessageId && !byMessage.has(entry.inputMessageId)) byMessage.set(entry.inputMessageId, entry.id);
+    if (!byMessage.has(entry.messageId)) byMessage.set(entry.messageId, entry.id);
+    if (entry.output?.id && !byMessage.has(entry.output.id)) byMessage.set(entry.output.id, entry.id);
+  }
+  const coveredGenerationIds = [...new Set(covered.flatMap(message => byMessage.get(message.id) ? [byMessage.get(message.id)!] : []))];
+  const nativeOutputs = coveredGenerationIds.flatMap(generationId => {
+    const output = getNativeOutput(generationId);
+    if (!output) return [];
+    // The projector turns PM-redacted commands/plans/errors into notifications;
+    // only explicitly visible non-message activity may cross a Provider boundary.
+    const projected = projector ? projector.nativeSnapshot(output) : output;
+    const items = projected.items.filter(item =>
+      item.type !== "assistant_message" && (item.visibility === undefined || item.visibility === "visible"));
+    return items.length ? [{ generationId, items }] : [];
+  });
+  const previousProvider = generations
+    .find(entry => coveredGenerationIds.includes(entry.id))?.providerInstanceId
+    ?? runtime.providerInstanceId;
+  const input = messages[inputIndex]!;
+  const userText = input.parts.flatMap(part => part.type === "text" ? [part.text] : []).join("\n").trim();
+  return buildChatContextHandoff({
+    id: crypto.randomUUID(),
+    threadId: generation.threadId,
+    targetGenerationId: generation.id,
+    strategy: spec.strategy,
+    fromProviderInstanceId: previousProvider,
+    toProviderInstanceId: runtime.providerInstanceId,
+    coveredGenerationIds,
+    coveredMessageIds: covered.map(message => message.id),
+    userText,
+    messages: covered,
+    ...(nativeOutputs.length ? { nativeOutputs } : {}),
+  });
+}
+function nativePlan(generation: ChatGeneration, runtime: ProviderRuntime, forcePortable = false, projector?: PmVisibilityProjector) {
   const plan = nativeHandoff(generation, runtime, forcePortable), snapshot = generation.executionSnapshot;
+  const contextHandoff = buildNativeHandoffRecord(generation, runtime, plan, projector);
+  const inputMessage = contextHandoff
+    ? generation.request.messages.find(message => message.id === (generation.inputMessageId ?? generation.request.messages.at(-1)?.id))
+    : undefined;
+  const messages = contextHandoff && inputMessage ? [inputMessage] : plan.messages;
   const system = plan.includeSystem ? [generation.request.system, snapshot && agentExecutionIdentity(snapshot),
     snapshot && `本次执行工作目录：${JSON.stringify(snapshot.path)}。目录位置不是隔离沙箱或额外授权。`].filter(Boolean).join("\n\n") : undefined;
-  return { ...plan, prompt: buildChatPrompt(plan.messages, [system, pmContextPromptLine(generation.pmReferences)].filter(Boolean).join("\n\n"),
-    generation.request.transferContext, generation.inputMessageId) };
+  return { ...plan, messages, contextHandoff, prompt: buildChatPrompt(messages, [system, pmContextPromptLine(generation.pmReferences)].filter(Boolean).join("\n\n"),
+    generation.request.transferContext, generation.inputMessageId, contextHandoff?.summaryText) };
 }
 function launchChat(generation: ChatGeneration, runtime: ProviderRuntime, requestHeaders?: Headers): void {
   const threadSnapshot = getThread(generation.threadId);
@@ -1131,10 +1243,11 @@ function launchChat(generation: ChatGeneration, runtime: ProviderRuntime, reques
             ...(contaminated ? { system: threadSnapshot?.settings.systemPrompt, transferContext: undefined } : {}),
           },
         };
-        const plan = nativePlan(modelGeneration, runtime, contaminated);
+        const plan = nativePlan(modelGeneration, runtime, contaminated, projector);
         assertCollaborationModelInput(generation.id, plan.prompt);
         if (generation.idleCompaction && !plan.session?.resume)
           throw new ThreadConflictError("原生会话已变化，跳过自动压缩。", "stale_compaction");
+        if (plan.contextHandoff) saveChatContextHandoff(plan.contextHandoff);
         saveGeneration({
           ...getChatGeneration(generation.id)!,
           handoff: plan.handoff,
@@ -1488,6 +1601,44 @@ function settleChat(id: string, status: ChatGeneration["status"], error?: unknow
       );
     if (status !== "completed" && current.status !== "queued")
       setThreadNativeSession(current.threadId, undefined);
+    try {
+      if (getChatContextHandoff(current.id)) {
+        updateChatContextHandoffDelivery(current.id, {
+          status: status === "completed" ? "inline" : status === "cancelled" ? "pending" : "failed",
+          at: new Date().toISOString(),
+        });
+      }
+    } catch {
+      // Delivery metadata is evidence, not a reason to rewrite the terminal generation state.
+    }
+    if (status === "completed" && current.nativeSession) {
+      const cwd = current.executionSnapshot?.path ?? current.nativeSession.cwd;
+      if (cwd) {
+        try {
+          upsertProviderBinding({
+            threadId: current.threadId,
+            providerInstanceId: current.providerInstanceId,
+            driver: current.nativeSession.driver,
+            instanceRevision: current.nativeSession.instanceRevision ?? current.providerInstanceRevision,
+            cwd,
+            nativeSession: { ...current.nativeSession, modelId: current.nativeSession.modelId ?? current.modelId },
+            boundaryMessageId: current.messageId,
+            boundaryGenerationId: current.id,
+            systemPromptDigest: systemPromptDigest(current.modelInputContext?.system ?? current.request.system ?? ""),
+            environmentDigest: executionEnvironmentDigest(current.executionSnapshot?.environment),
+            status: "ready",
+          });
+        } catch {
+          // A missing binding degrades the next switch to a full handoff; it must not fail the reply.
+        }
+      }
+    } else if ((status === "failed" || status === "interrupted" || status === "cancelled") && getProviderBinding(current.threadId, current.providerInstanceId)) {
+      try {
+        markProviderBindingError(current.threadId, current.providerInstanceId, message ?? "Provider execution failed.");
+      } catch {
+        // The next turn will re-read and decide; binding write failure must not mask the reply error.
+      }
+    }
     const events = readChatEvents(id);
     if (status === "failed" && !events.some((event) => event.chunk.type === "error"))
       appendChunk(id, { type: "error", errorText: message ?? "回复失败。" });

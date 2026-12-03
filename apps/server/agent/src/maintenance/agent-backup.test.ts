@@ -151,6 +151,12 @@ test("native continuation state follows exclude/include policy without removing 
         db.prepare("UPDATE records SET value=? WHERE namespace='chat:generations'").run(JSON.stringify(generation));
         const put = db.prepare("INSERT INTO records VALUES(?,?,?)");
         put.run("provider:t3code:continuations", JSON.stringify(["codex-a", 2, "/synthetic-code", "old-native-session"]), JSON.stringify(continuation));
+        put.run("chat:provider-bindings", JSON.stringify(["thread-a", "codex-a"]), JSON.stringify({ version: 1, threadId: "thread-a",
+          providerInstanceId: "codex-a", driver: "codex", instanceRevision: 2, cwd: "/synthetic-code",
+          nativeSession: { providerInstanceId: "codex-a", driver: "codex", sessionId: "old-native-session", instanceRevision: 2,
+            cwd: "/synthetic-code", modelId: "model-a" },
+          boundaryMessageId: "assistant-a", boundaryGenerationId: "generation-a", systemPromptDigest: "prompt-digest",
+          environmentDigest: "environment-digest", status: "ready", updatedAt: "2026-10-30T00:00:00.000Z" }));
         put.run("pm-tool-calls", "operation-a", JSON.stringify({ record: { operationId: "operation-a", status: "succeeded", commandIds: ["command-a"] },
           request: { arguments: { text: "preserve original business request" } } }));
         put.run("pm-content-provenance", "generation-a", JSON.stringify({ threadId: "thread-a", generationId: "generation-a",
@@ -168,8 +174,10 @@ test("native continuation state follows exclude/include policy without removing 
       const restored = (namespace: string) => rows.find(row => row.namespace === namespace);
       if (secrets === "include") {
         assert.deepEqual(rows.filter(row => row.namespace !== "agent:persistence:v1"), originalRecords);
+        assert.ok(restored("chat:provider-bindings"), "included backup retains provider bindings");
       } else {
         assert.equal(restored("provider:t3code:continuations"), undefined);
+        assert.equal(restored("chat:provider-bindings"), undefined, "restore never recreates excluded provider bindings");
         const thread = JSON.parse(String(restored("chat:threads")!.value));
         for (const field of ["nativeSession", "nativeMessageId", "nativeSystemPrompt", "nativeEnvironment", "pendingFork", "pendingForkEnvironment"])
           assert.equal(field in thread, false, field);

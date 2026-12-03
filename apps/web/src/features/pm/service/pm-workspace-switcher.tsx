@@ -12,9 +12,9 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { useI18n } from "@/lib/i18n-provider"
 import { useWorkspaceStore } from "@/providers/app-providers"
-import { loadAgentApp } from "@/lib/agent-app-module"
 import { pmErrorMessage, usePmService } from "./pm-service"
 import { allowed } from "./pm-ui"
+import { agentUrl } from "@/lib/agent-url"
 import styles from "./service-project-layout.module.css"
 import { WorkspaceIdentityBadge } from "./pm-workspace-identity-badge"
 
@@ -29,7 +29,6 @@ export function PmWorkspaceSwitcher({ collapsed = false }: { collapsed?: boolean
   const [switcherOpen, setSwitcherOpen] = useState(false)
   const [refreshError, setRefreshError] = useState<Error | null>(null)
   const [openingAgent, setOpeningAgent] = useState<string | null>(null)
-  const [agentLoadError, setAgentLoadError] = useState<{ href: string; message: string } | null>(null)
   const agentRequest = useRef<symbol | null>(null)
   useEffect(() => () => { agentRequest.current = null }, [])
   const pending = loading || refreshing
@@ -48,7 +47,7 @@ export function PmWorkspaceSwitcher({ collapsed = false }: { collapsed?: boolean
       id: "agent-workspace" as const,
       title: "Agent Chat",
       description: en ? "Sessions and conversations" : "会话和对话",
-      href: workspace ? `/agent/workspace?${new URLSearchParams({ workspace: workspace.id, returnTo: `${base}/${startPage}` })}` : "/agent/workspace",
+      href: agentUrl("/workspace", workspace ? { workspace: workspace.id, returnTo: `${base}/${startPage}` } : {}),
       icon: Bot,
     },
   ]
@@ -70,26 +69,14 @@ export function PmWorkspaceSwitcher({ collapsed = false }: { collapsed?: boolean
     }
   }
 
-  const openAgent = async (href: string) => {
+  const openAgent = (href: string) => {
     if (agentRequest.current) return
     const request = Symbol("agent-navigation")
     agentRequest.current = request
     setOpeningAgent(href)
-    setAgentLoadError(null)
-    try {
-      await loadAgentApp()
-      if (agentRequest.current !== request) return
-      // Keep document navigation: PM editors also protect drafts via beforeunload.
-      // A cancelled native confirmation returns here without leaving a pending lock.
-      window.location.assign(href)
-    } catch (cause) {
-      if (agentRequest.current === request) setAgentLoadError({ href, message: cause instanceof Error ? cause.message : String(cause) })
-    } finally {
-      if (agentRequest.current === request) {
-        agentRequest.current = null
-        setOpeningAgent(null)
-      }
-    }
+    // Keep document navigation: PM editors also protect drafts via beforeunload.
+    // A cancelled native confirmation returns here without leaving a pending lock.
+    window.location.assign(href)
   }
   const startAgentNavigation = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
@@ -120,6 +107,7 @@ export function PmWorkspaceSwitcher({ collapsed = false }: { collapsed?: boolean
         {collapsed ? null : pending || openingAgent ? <LoaderCircle className="size-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-h-[var(--radix-dropdown-menu-content-available-height)] w-80 max-w-[calc(100vw-1rem)] overflow-y-auto">
+          {products.length > 1 && <>
           <DropdownMenuLabel className="px-3 py-1.5 text-[11px] font-medium text-muted-foreground">{en ? "Switch app" : "切换应用"}</DropdownMenuLabel>
           <DropdownMenuGroup aria-label={en ? "Applications" : "应用"}>
             {products.map(product => {
@@ -145,6 +133,7 @@ export function PmWorkspaceSwitcher({ collapsed = false }: { collapsed?: boolean
             })}
           </DropdownMenuGroup>
           <DropdownMenuSeparator className="my-1 h-px bg-border" />
+          </>}
         <DropdownMenuGroup aria-label={en ? "Manage" : "管理"}>
           <DropdownMenuLabel className="px-3 py-1.5 text-[11px] font-medium text-muted-foreground">{en ? "Manage" : "管理"} · <span title={name}>{name}</span></DropdownMenuLabel>
           {workspace && !pending && !visibleError && <>
@@ -207,12 +196,6 @@ export function PmWorkspaceSwitcher({ collapsed = false }: { collapsed?: boolean
       <LoaderCircle className="size-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
       <span>{en ? "Loading Agent Chat…" : "正在加载 Agent Chat…"}</span>
       <button type="button" className="underline underline-offset-2" onClick={cancelAgentNavigation}>{en ? "Cancel switch" : "取消切换"}</button>
-    </div>}
-    {agentLoadError && <div role="alert" className="space-y-2 px-3 py-2 text-xs leading-5 text-destructive [overflow-wrap:anywhere]">
-      <p>{en ? "Agent Chat could not be loaded. Your current page and drafts are unchanged." : "无法加载 Agent Chat；当前页面与草稿未改变。"}</p>
-      <p>{agentLoadError.message}</p>
-      <button type="button" className="underline underline-offset-2" onClick={() => void openAgent(agentLoadError.href)}>{en ? "Retry loading Agent Chat" : "重试加载 Agent Chat"}</button>
-      <button type="button" className="ml-3 underline underline-offset-2" onClick={() => window.location.reload()}>{en ? "Reload current page" : "重新加载当前页"}</button>
     </div>}
   </div>
 }

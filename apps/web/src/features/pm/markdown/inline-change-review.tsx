@@ -77,9 +77,7 @@ function SavedComparison({ comparison, name, en, items, onReady }: { comparison:
     if (missing || ready.body && (!needsSource || ready.source)) onReady();
   }, [missing, needsSource, ready, onReady]);
   return <>
-    {completeness !== 'exact' && <p className="inline-change-review-notice" role="status">{completeness === 'observed_endpoints'
-      ? (en ? 'Only observed endpoints are known; intermediate edits and authors may be unknown.' : '仅记录观测端点，中间变更及作者可能未知。')
-      : (en ? 'Earlier history is unavailable or has gaps. Available snapshots are not a complete edit history.' : '更早历史不可用或存在间断；可用快照不代表完整编辑历史。')}</p>}
+    {completeness !== 'exact' && completeness !== 'observed_endpoints' && <p className="inline-change-review-notice" role="status">{en ? 'Earlier history is unavailable or has gaps. Available snapshots are not a complete edit history.' : '更早历史不可用或存在间断；可用快照不代表完整编辑历史。'}</p>}
     <ChangeAuthors items={items} en={en} />
     {missing ? <>
       <p className="inline-change-review-notice" role="status">{en ? 'A comparison endpoint was not captured. Missing content is not empty content, so no added or deleted lines are inferred.' : '一个比较端点未被采集。缺失内容不等于空内容，因此不推断新增或删除行。'}</p>
@@ -190,17 +188,13 @@ export function InlineChangeReview({ workspaceId, target, currentRevision, en, e
           onClick={() => setOriginalFor(diffVisible ? snapshot : null)}>{diffVisible ? (en ? 'Show original content' : '显示原正文') : (en ? 'Show saved differences' : '显示已保存差异')}</button>}
         <button type="button" disabled={review.loading || review.refreshing || review.accepting} onClick={review.refresh}>{en ? 'Refresh' : '刷新'}</button>
         {pending && <button type="button" className="inline-change-review-accept" disabled={!canAccept} onClick={() => void accept()}
-          aria-describedby={`${id}-scope`} aria-keyshortcuts="Control+Shift+Enter Meta+Shift+Enter">{en ? 'Accept all' : '接受全部'}<kbd>Ctrl/⌘ ⇧ ↵</kbd></button>}
+          aria-keyshortcuts="Control+Shift+Enter Meta+Shift+Enter">{en ? 'Accept all' : '接受全部'}<kbd>Ctrl/⌘ ⇧ ↵</kbd></button>}
       </div>
-      {pending && <p id={`${id}-scope`} className="inline-change-review-scope">{en ? 'This item only · marks displayed saved changes reviewed, without saving content.' : '仅当前对象 · 标记显示的已保存变更为已阅，不会保存正文。'}</p>}
       {dirty && pending && <p className="inline-change-review-notice" role="status">{en ? 'Your unsaved draft stays visible and is not compared. Save or discard it explicitly before reviewing saved differences.' : '未保存草稿保持可见，不参与比较。请显式保存或放弃草稿后再审阅已保存差异。'}</p>}
       {showOriginal && pending && !dirty && <p className="inline-change-review-scope">{en ? 'Original content is visible. Show saved differences to accept them; switching views never marks anything reviewed.' : '正在显示原正文。显示已保存差异后才能接受；切换显示不会标记已阅。'}</p>}
       {review.error && <p className="inline-change-review-notice" role="alert">{en ? 'Could not load or acknowledge saved changes. Refresh before trying again; your content is unchanged.' : '无法加载或确认已保存变更。请刷新后重试；正文未被修改。'}</p>}
     </div>}
     {diffVisible && comparison && <div id={`${id}-saved`} className="inline-change-review-diff" aria-label={en ? 'Saved inline differences' : '已保存的行内差异'} tabIndex={0}>
-      {review.page?.completeness !== 'complete_since_capture' && comparison.completeness === 'exact' && <p className="inline-change-review-notice" role="status">{review.page?.completeness === 'observer_gap'
-        ? (en ? 'Observation has gaps; intermediate versions may be unavailable.' : '观测存在间断，中间版本可能不可用。')
-        : (en ? 'History before the captured baseline is unavailable.' : '采集基线之前的历史不可用。')}</p>}
       <SavedComparison key={snapshot} comparison={comparison} name={name} en={en} items={pendingItems} onReady={onComparisonReady} />
     </div>}
     <div className="inline-change-review-original" data-inline-change-review-original="" hidden={diffVisible} inert={diffVisible} aria-hidden={diffVisible || undefined}>{children}</div>

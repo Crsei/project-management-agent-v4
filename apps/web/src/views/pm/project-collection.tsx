@@ -26,6 +26,7 @@ import { useI18n } from "@/lib/i18n-provider"
 import { DataRegion } from "@/components/ui/data-region"
 import { PmPage, PmSearch } from "./presentation-page"
 import type { ProjectCollectionRecord, ProjectCollectionViewInteraction, ProjectCollectionViewProps } from "./project-collection-contracts"
+import { PROJECT_CARD_PEOPLE_VISIBLE } from "./project-card-visibility"
 import { ProjectCollectionRows } from "./project-collection-rows"
 import { ProjectBrowseCard } from "./project-list-2-surface"
 import { ProjectSummaryIssues } from "./project-list-4-surface"
@@ -650,12 +651,12 @@ export function ProjectCollectionView(props: ProjectCollectionViewProps) {
                 </p>)}
               </div>
               <dl className={styles.detailFacts}>
-                <div>
+                {PROJECT_CARD_PEOPLE_VISIBLE && <div>
                   <dt>{en ? "Explicit participants" : "显式参与人"}</dt>
                   <dd>
                     {selected.teamSize === null ? "—" : en ? `${selected.teamSize} members` : `${selected.teamSize} 人`}
                   </dd>
-                </div>
+                </div>}
                 <div>
                   <dt>{en ? "Cycle" : "周期"}</dt>
                   <dd>{selected.cycle?.label ?? "—"}</dd>

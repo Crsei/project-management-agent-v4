@@ -23,7 +23,7 @@ function sourceEvents(generation: ChatGeneration, key: 'agent.run.terminal' | 'a
     const revision = createHash('sha256').update(JSON.stringify([actorId, target, generation.id, generation.status, generation.seq, generation.endedAt, ...(key === 'agent.session.idle' ? [at] : [])])).digest('hex');
     const id = key === 'agent.run.terminal' ? generation.id : generation.threadId;
     return { eventId: `agent:${key}:${generation.id}:${revision.slice(0, 20)}`, source: 'pm', key, actorId, workspaceId: target.workspaceId, projectId, at,
-      sourceRef: { refId: `agent:${key}:${revision}`, kind: key === 'agent.run.terminal' ? 'execution' : 'session', id, revision, actorId, workspaceId: target.workspaceId, projectId, label: key === 'agent.run.terminal' ? `Agent generation ${generation.status}` : 'Agent session idle for at least 60 seconds', url: `/agent/workspace?threadId=${encodeURIComponent(generation.threadId)}`, updatedAt: generation.endedAt ?? generation.createdAt },
+      sourceRef: { refId: `agent:${key}:${revision}`, kind: key === 'agent.run.terminal' ? 'execution' : 'session', id, revision, actorId, workspaceId: target.workspaceId, projectId, label: key === 'agent.run.terminal' ? `Agent generation ${generation.status}` : 'Agent session idle for at least 60 seconds', url: `/agent/workspace?thread=${encodeURIComponent(generation.threadId)}`, updatedAt: generation.endedAt ?? generation.createdAt },
       originExecutionId: null, before: null, after: null, lastVisitAt: null, visitedAt: null };
   });
 }

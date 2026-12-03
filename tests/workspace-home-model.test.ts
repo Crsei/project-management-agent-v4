@@ -4,6 +4,7 @@ import { parseMarkdown } from '../packages/pm-markdown/index.ts';
 import { defaultConfiguration, parseConfiguration, type FileRecord, type ProtocolConfiguration, type WorkspaceSnapshot } from '../packages/pm-schema/index.ts';
 import { personalDate } from '../apps/web/src/features/pm/markdown/task-collection-model.ts';
 import { workspaceHomeModel } from '../apps/web/src/features/pm/service/workspace-home-model.ts';
+import { projectCompletion, projectProgress } from '../apps/web/src/features/pm/service/project-progress-model.ts';
 
 function file(id: string, kind: 'project' | 'work_item', fields: Record<string, string | boolean> = {}, configuration = defaultConfiguration): FileRecord {
   const values = { schema: 'pm/v1', id, entity: kind, ...(kind === 'work_item' ? { project: 'PRJ-1', status: 'todo' } : { status: 'active' }), ...fields };
@@ -77,6 +78,42 @@ test('Home open, completed and progress exclude canceled tasks without treating 
   assert.deepEqual(result.open.map(value => value.id), ['TASK-3']);
   assert.deepEqual(result.completed.map(value => value.id), ['TASK-1']);
   assert.deepEqual(result.overdue, []);
+});
+
+test('Home and project cards agree on five open tasks and 2/7 completed (29%)', () => {
+  const source = snapshot([
+    file('PRJ-1', 'project', { status: 'preparing' }, customConfiguration),
+    file('PRJ-2', 'project', { status: 'preparing' }, customConfiguration),
+    ...['shipped', 'shipped', 'queued', 'queued', 'queued', 'queued', 'queued', 'dropped'].map((status, index) =>
+      file(`TASK-${index + 1}`, 'work_item', { status }, customConfiguration)),
+    file('TASK-9', 'work_item', { status: 'shipped', archived: true }, customConfiguration),
+    file('TASK-10', 'work_item', { status: 'queued', archived: true }, customConfiguration),
+    file('TASK-11', 'work_item', { status: 'queued', project: 'PRJ-2' }, customConfiguration),
+  ], customConfiguration);
+  const home = workspaceHomeModel(source, 'actor-a', ['PRJ-1'], null)!;
+  const [project] = home.activeProjects;
+  assert.deepEqual([home.open.length, project!.completed, project!.total, project!.percent], [5, 2, 7, 29]);
+  const card = projectCompletion(projectProgress(source), 'PRJ-1');
+  assert.deepEqual(card, { taskCounts: { closed: 2, total: 7 }, health: 29 });
+  assert.equal(card.taskCounts!.total - card.taskCounts!.closed, 5);
+});
+
+test('All-canceled and empty projects have zero eligible tasks; an absent or invalid snapshot has unknown counts', () => {
+  const source = snapshot([
+    file('PRJ-1', 'project'), file('PRJ-2', 'project'),
+    file('TASK-1', 'work_item', { status: 'canceled' }),
+  ]);
+  const home = workspaceHomeModel(source, 'actor-a', null, null)!;
+  assert.deepEqual([home.completed.length, home.open.length], [0, 0]);
+  assert.deepEqual(home.activeProjects.map(({ completed, total, percent }) => [completed, total, percent]), [[0, 0, null], [0, 0, null]]);
+  const progress = projectProgress(source);
+  for (const project of ['PRJ-1', 'PRJ-2']) {
+    assert.deepEqual(projectCompletion(progress, project), { taskCounts: { closed: 0, total: 0 }, health: null });
+  }
+  source.configurationErrors.push({ code: 'CONFIGURATION_INVALID', severity: 'error', path: '.pm/config.yaml', message: 'Invalid workflow' });
+  for (const unavailable of [undefined, source]) {
+    assert.deepEqual(projectCompletion(projectProgress(unavailable), 'PRJ-1'), { taskCounts: null, health: null });
+  }
 });
 
 test('Home deadline buckets are disjoint, calendar-based and inclusive through day seven', () => {

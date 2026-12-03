@@ -2,7 +2,7 @@
 
 > 当前运行合同与历史证据分开：本文后部0024批次是历史记录，不证明最新工作树或生产部署。Agent仅面向可信本机单操作者，尚无PM成员会话隔离，cwd/Terminal不是文件沙箱。会话与持久化仍暂沿用Agent Chat，统一设计尚未收口；私有恢复journal/备份可含任务正文和自动化快照，不是脱敏日志。
 
-独立 `project-management-agent-v4`：公共入口 `3224`、PM API `4194`、Agent API `4325`、Web 开发上游 `4326`、PostgreSQL `55444`。本机 server 网关、PM API、Worker、Agent API 与统一 Web 产物共同组成服务组；生产 Caddy/Compose 使用同一份 Web 产物。数据库、项目及应用私有 Agent 状态与 v3 分离；原生 CLI 按服务用户的 Home / 环境规则运行。真实 Provider/CLI 和生产部署验收必须分别验证。
+独立 `project-management-agent-v4`：公共入口 `3224`、PM API `4194`、Agent API `4325`、Web 开发上游 `4326`、Agent Web 开发上游 `4327`、PostgreSQL `55444`。本机 server 网关、PM API、Worker、Agent API 与 PM/Agent 两份 Web 产物共同组成服务组；生产 Caddy/Compose 使用同一份同源入口。数据库、项目及应用私有 Agent 状态与 v3 分离；原生 CLI 按服务用户的 Home / 环境规则运行。真实 Provider/CLI 和生产部署验收必须分别验证。
 
 ## 启动与配置
 

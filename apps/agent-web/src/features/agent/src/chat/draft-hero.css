@@ -1,0 +1,57 @@
+.draft-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 0 8px;
+  text-align: center;
+  /* Lets a browser view transition animate the hero when the page can drive one. */
+  view-transition-name: agent-draft-hero;
+}
+
+.draft-hero-title {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.draft-hero-alternate {
+  border-radius: 4px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.draft-hero-alternate:hover {
+  color: var(--foreground);
+}
+
+/* An empty session centers its composer; the attribute is set by the thread. */
+.aui-thread-root[data-draft-empty] [data-slot="aui_composer-shell"] {
+  max-width: min(100%, 44rem);
+  margin-inline: auto;
+}
+
+/*
+ * Hero exit. When the browser supports view transitions the submit path wraps
+ * this attribute change in startViewTransition; otherwise the same class
+ * transition runs on its own. The composer's descent is animated separately by
+ * the thread with a FLIP animation, because sending is asynchronous and cannot
+ * be wrapped in a view-transition callback.
+ */
+.draft-hero[data-sending] {
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 160ms ease-out, transform 160ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .draft-hero[data-sending] {
+    transition: none;
+    transform: none;
+  }
+}

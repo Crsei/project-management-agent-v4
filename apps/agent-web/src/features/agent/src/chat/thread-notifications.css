@@ -1,0 +1,55 @@
+/* In-app Session notifications: a small stack outside the chat scroll area. */
+.agent-thread-notices {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(360px, calc(100vw - 32px));
+  pointer-events: none;
+}
+.agent-thread-notice {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--glass-edge);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: 0 8px 24px color-mix(in oklab, #000 18%, transparent), inset 0 1px 0 var(--glass-inner);
+  font: 13px/18px var(--font-sans);
+}
+.agent-thread-notice[data-kind="failed"] { border-color: color-mix(in oklab, var(--destructive) 45%, var(--glass-edge)); }
+.agent-thread-notice[data-kind="waiting_input"], .agent-thread-notice[data-kind="waiting_approval"] { border-color: color-mix(in oklab, var(--ring) 45%, var(--glass-edge)); }
+.agent-thread-notice-copy { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.agent-thread-notice-copy strong { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.agent-thread-notice-copy span { color: var(--muted-foreground); font-size: 12px; line-height: 16px; }
+.agent-thread-notice-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.agent-thread-notice-actions button {
+  display: grid;
+  place-items: center;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.agent-thread-notice-actions button:hover { background: var(--surface-hover); color: var(--foreground); }
+.agent-thread-notice-actions button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.agent-thread-notice-dismiss { width: 28px; padding: 0; }
+.agent-thread-notice-dismiss svg { width: 14px; height: 14px; }
+@media (prefers-reduced-motion: no-preference) {
+  .agent-thread-notice { animation: agent-thread-notice-in 160ms ease-out; }
+}
+@keyframes agent-thread-notice-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}

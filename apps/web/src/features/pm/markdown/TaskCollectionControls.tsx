@@ -3,8 +3,10 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Braces, CalendarDays, ChartGantt, Circ
 import { workflowFor } from '@pm-schema';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { RadixSelect } from '@/components/ui/radix-select';
+import type { BoardLaneWidth } from '@pm-views';
 import type { WorkspaceController, CollectionLayout } from './controller';
-import { taskScopes, type TaskScope } from './task-collection-model';
+import { taskScopes, type CompletedWindow, type TaskScope } from './task-collection-model';
 import { usePmService } from '../service/pm-service';
 import TaskFilterCard from './TaskFilterCard';
 import { taskFilterFieldLabel, taskFilterOperatorLabel, taskFilterOptions, taskFilterValueSummary } from './task-filter';
@@ -61,7 +63,7 @@ export default function TaskCollectionControls({ controller: c, en, projectId, t
   const personalScope = !projectId && taskContext.scope === 'mine';
   const personalChrome = personalScope && (c.prefs.layout === 'list' || c.prefs.layout === 'calendar');
   const agentProject = projectId || c.prefs.project || undefined;
-  const activeFilters = c.prefs.conditions.filter(condition => condition.values.length).length + Number(!!c.prefs.project && !projectId) + Number(c.prefs.archived !== 'exclude') + Number(!!c.advancedView) + Number(c.pendingChangesOnly);
+  const activeFilters = c.prefs.conditions.filter(condition => condition.values.length).length + Number(!!c.prefs.project && !projectId) + Number(c.prefs.archived !== 'exclude') + Number(c.prefs.layout === 'kanban' && c.prefs.completedWindow !== '24h') + Number(!!c.advancedView) + Number(c.pendingChangesOnly);
   const activeGroup = c.config.group_by || 'status';
   const groupLabel = activeGroup === 'status' ? t('Status', '状态') : activeGroup === 'priority' ? t('Priority', '优先级') : `${t('Saved field', '保存的字段')}: ${activeGroup}`;
   const sortLabel = sortOptions.find(([value]) => value === c.prefs.sort)?.[en ? 1 : 2] ?? c.prefs.sort;
@@ -81,7 +83,25 @@ export default function TaskCollectionControls({ controller: c, en, projectId, t
     <PopoverTrigger render={<button type="button" className={`task-toolbar-button task-filter-trigger ${filtersOpen ? 'active' : ''}`} data-testid="view-filters" aria-controls={panelId} />}><ListFilter size={14} aria-hidden="true" /><span>{t('Filter', '筛选')}</span>{activeFilters > 0 && <span className="task-active-filter-count">{activeFilters}</span>}</PopoverTrigger>
     <PopoverContent id={panelId} className="task-filter-popover" align="end" aria-label={t('Task filters', '任务筛选')}>
       <label className="task-attention-filter"><input type="checkbox" checked={c.pendingChangesOnly} onChange={event => c.setPendingChangesOnly(event.target.checked)} /> {t('Pending review only', '仅待审阅变更')}</label>
-      <TaskFilterCard controller={c} en={en} projectId={projectId} today={taskContext.today} actors={actors} onClose={() => onFiltersOpenChange(false)} onSavedView={onSavedView} />
+      {c.prefs.layout === 'kanban' && <>
+        <label className="task-filter-window">
+          <span>{t('Completed window', '已完成窗口')}</span>
+          <RadixSelect className="task-filter-value" aria-label={t('Completed window', '已完成窗口')} value={c.prefs.completedWindow} onChange={event => c.preference('completedWindow', event.target.value as CompletedWindow)}>
+            <option value="24h">{t('Last 24 hours', '最近 24 小时')}</option>
+            <option value="7d">{t('Last 7 days', '最近 7 天')}</option>
+            <option value="all">{t('All completed', '全部已完成')}</option>
+          </RadixSelect>
+        </label>
+        <label className="task-filter-window">
+          <span>{t('Lane width', '看板列宽')}</span>
+          <RadixSelect className="task-filter-value" aria-label={t('Lane width', '看板列宽')} value={c.prefs.boardLaneWidth} onChange={event => c.preference('boardLaneWidth', event.target.value as BoardLaneWidth)}>
+            <option value="narrow">{t('Narrow', '窄')}</option>
+            <option value="default">{t('Default', '默认')}</option>
+            <option value="wide">{t('Wide', '宽')}</option>
+          </RadixSelect>
+        </label>
+      </>}
+      <TaskFilterCard controller={c} en={en} projectId={projectId} today={taskContext.today} actors={actors} onSavedView={onSavedView} />
     </PopoverContent>
   </Popover>;
   const sortControl = <DropdownMenu><DropdownMenuTrigger type="button" className="task-toolbar-button" aria-label={`${t('Sort', '排序')}: ${sortLabel} ${sortDirectionArrow}`} title={`${t('Sort', '排序')}: ${sortLabel} ${sortDirectionArrow}`}><ArrowUpDown size={14} aria-hidden="true" /><span>{t('Sort', '排序')}{!timeline && `: ${sortLabel} ${sortDirectionArrow}`}</span></DropdownMenuTrigger><DropdownMenuContent className="task-collection-menu task-sort-menu" align="end"><DropdownMenuLabel className="task-menu-label">{t('Sort by', '排序方式')}</DropdownMenuLabel><DropdownMenuRadioGroup value={c.prefs.sort} onValueChange={value => c.preference('sort', value)}>{sortOptions.map(([value, english, zh]) => <DropdownMenuRadioItem key={value} value={value}>{en ? english : zh}</DropdownMenuRadioItem>)}</DropdownMenuRadioGroup><DropdownMenuSeparator className="task-menu-separator" /><DropdownMenuLabel className="task-menu-label">{t('Direction', '方向')}</DropdownMenuLabel><DropdownMenuRadioGroup value={c.prefs.sortDirection} onValueChange={value => c.preference('sortDirection', value as 'asc' | 'desc')}><DropdownMenuRadioItem value="asc"><ArrowUp size={14} aria-hidden="true" />{t('Ascending', '升序')}</DropdownMenuRadioItem><DropdownMenuRadioItem value="desc"><ArrowDown size={14} aria-hidden="true" />{t('Descending', '降序')}</DropdownMenuRadioItem></DropdownMenuRadioGroup></DropdownMenuContent></DropdownMenu>;
@@ -125,8 +145,9 @@ export default function TaskCollectionControls({ controller: c, en, projectId, t
     {timeline && <div className="collection-toolbar task-controls task-timeline-controls" role="toolbar" aria-label={t('Timeline tools', '时间线工具')}>
       <div ref={onToolbarTargetChange} className="task-timeline-toolbar-target" />
     </div>}
-    {(c.pendingChangesOnly || c.prefs.conditions.some(condition => condition.values.length) || (!!c.prefs.project && !projectId) || c.prefs.archived !== 'exclude' || c.advancedView || c.activeView) && <div className="task-active-filters task-chipsbar" aria-label={t('Active task filters', '当前任务筛选')}>
+    {(c.pendingChangesOnly || c.prefs.conditions.some(condition => condition.values.length) || (!!c.prefs.project && !projectId) || c.prefs.archived !== 'exclude' || (c.prefs.layout === 'kanban' && c.prefs.completedWindow !== '24h') || c.advancedView || c.activeView) && <div className="task-active-filters task-chipsbar" aria-label={t('Active task filters', '当前任务筛选')}>
       {c.pendingChangesOnly && <div className="task-active-query"><span>{t('Pending review only', '仅待审阅变更')}</span><button type="button" className="task-clear-filter" aria-label={t('Clear pending review filter', '清除待审阅变更筛选')} onClick={() => c.setPendingChangesOnly(false)}><X size={12} aria-hidden="true" /></button></div>}
+      {c.prefs.layout === 'kanban' && c.prefs.completedWindow !== '24h' && <div className="task-active-query"><span>{t('Completed', '已完成')}: {c.prefs.completedWindow === '7d' ? t('Last 7 days', '最近 7 天') : t('All', '全部')}</span><button type="button" className="task-clear-filter" aria-label={t('Reset completed window', '重置已完成窗口')} onClick={() => c.preference('completedWindow', '24h')}><X size={12} aria-hidden="true" /></button></div>}
       {!projectId && c.prefs.project && <div className="task-active-query"><span>{t('Project', '项目')}: {c.projects.find(file => file.id === c.prefs.project)?.entity.title ?? c.prefs.project}</span><button type="button" className="task-clear-filter" aria-label={t('Clear project filter', '清除项目筛选')} onClick={() => c.preference('project', '')}><X size={12} aria-hidden="true" /></button></div>}
       {c.prefs.conditions.map((condition, index) => {
         if (!condition.values.length) return null;

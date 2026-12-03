@@ -138,7 +138,7 @@ function browserOriginAllowed(origin: string, configured: string): boolean {
   } catch { return false; }
 }
 
-export function buildApp(options: { logger?: boolean; databaseUrl?: string; blobStore?: BlobStorageProvider; blobStorageLocator?: BlobStorageLocator | null; coreWorkspaceRoot?: string; chatSpaceRoot?: string; localProjects?: Omit<LocalProjectConfiguration, 'coreRoot'> & { coreRoot?: string }; publicOrigin?: string; cookieSecure?: boolean; invitationMail?: InvitationMailConfig; accountRecoveryMail?: AccountRecoveryMailConfig; webhooks?: WebhookConfig; automationRuntime?: StudioExecutionPort; agentWorkspaceExecution?: StudioWorkspaceExecutionPort; im?: ImGatewayConfig; signal?: AbortSignal } = {}) {
+export function buildApp(options: { logger?: boolean; databaseUrl?: string; blobStore?: BlobStorageProvider; blobStorageLocator?: BlobStorageLocator | null; coreWorkspaceRoot?: string; chatSpaceRoot?: string; localProjects?: Omit<LocalProjectConfiguration, 'coreRoot'> & { coreRoot?: string }; publicOrigin?: string; cookieSecure?: boolean; cookiePath?: string; invitationMail?: InvitationMailConfig; accountRecoveryMail?: AccountRecoveryMailConfig; webhooks?: WebhookConfig; automationRuntime?: StudioExecutionPort; agentWorkspaceExecution?: StudioWorkspaceExecutionPort; im?: ImGatewayConfig; signal?: AbortSignal } = {}) {
   if ((options.blobStore === undefined) !== (options.blobStorageLocator === undefined)) throw new Error('Blob provider and locator must be supplied together');
   // Bound receiving a request, not durable work after its body has arrived.
   // A socket idle timer otherwise cuts off valid slow commits as unknown.
@@ -182,7 +182,12 @@ export function buildApp(options: { logger?: boolean; databaseUrl?: string; blob
   let startupWork: Promise<void> | undefined;
   let importWork: Promise<void> | undefined;
   const registry = createRegistry(blobs, options.invitationMail, validateInvitationProjects, options.webhooks);
-  const cookieOptions = { path: '/', httpOnly: true, sameSite: 'strict' as const, secure: options.cookieSecure ?? false };
+  // `/oauth/mcp/*` consent reads this cookie on a top-level navigation, so the
+  // default stays the origin root. A shared-origin deployment that never exposes
+  // `/oauth` can narrow it to `/pm-api` with PM_SESSION_COOKIE_PATH.
+  const cookiePath = options.cookiePath ?? '/';
+  if (!cookiePath.startsWith('/')) throw new Error('cookiePath must start with /');
+  const cookieOptions = { path: cookiePath, httpOnly: true, sameSite: 'strict' as const, secure: options.cookieSecure ?? false };
   void app.register(cookie);
   app.addHook('onReady', async () => {
     startupWork = (async () => {

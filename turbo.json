@@ -201,6 +201,30 @@
       "outputs": [],
       "cache": true
     },
+    "@pm/agent-web#lint": {
+      "dependsOn": [],
+      "inputs": [
+        "package.json",
+        "src/**",
+        "scripts/**",
+        "vite.config.ts",
+        "eslint.config.*",
+        "tsconfig*.json",
+        ".npmrc",
+        ".gitignore",
+        "!**/node_modules/**",
+        "!**/dist/**",
+        "!**/.generated/**",
+        "!**/*.tsbuildinfo",
+        "!**/.local/**",
+        "!**/.turbo/**",
+        "!**/.tmp/**",
+        "!**/.env",
+        "!**/.env.*"
+      ],
+      "outputs": [],
+      "cache": true
+    },
     "//#lint:ci": {
       "dependsOn": [],
       "inputs": [
@@ -460,6 +484,53 @@
         "!$TURBO_ROOT$/apps/desktop/.desktop-build-*/**",
         "!$TURBO_ROOT$/apps/desktop/releases/**",
         "!$TURBO_ROOT$/apps/desktop/release/**"
+      ],
+      "outputs": ["dist/**"],
+      "cache": true
+    },
+    "@pm/agent-web#typecheck": {
+      "dependsOn": ["@agent-workspace/contracts#build", "@agent-workspace/client-runtime#build"],
+      "inputs": [
+        "$TURBO_ROOT$/apps/agent-web/**",
+        "$TURBO_ROOT$/packages/**",
+        "$TURBO_ROOT$/vendor/**",
+        "$TURBO_ROOT$/tsconfig*.json",
+        "$TURBO_ROOT$/pnpm-lock.yaml",
+        "$TURBO_ROOT$/pnpm-workspace.yaml",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/**/dist/**",
+        "!$TURBO_ROOT$/**/*.tsbuildinfo",
+        "!$TURBO_ROOT$/**/.local/**",
+        "!$TURBO_ROOT$/**/.turbo/**",
+        "!$TURBO_ROOT$/**/.tmp/**",
+        "!$TURBO_ROOT$/**/.env",
+        "!$TURBO_ROOT$/**/.env.*"
+      ],
+      "outputs": [],
+      "cache": true
+    },
+    "@pm/agent-web#build": {
+      "dependsOn": ["@agent-workspace/contracts#build", "@agent-workspace/client-runtime#build"],
+      "inputs": [
+        "$TURBO_ROOT$/apps/agent-web/**",
+        "$TURBO_ROOT$/packages/**",
+        "$TURBO_ROOT$/vendor/**",
+        "$TURBO_ROOT$/deploy/**",
+        "$TURBO_ROOT$/patches/**",
+        "$TURBO_ROOT$/LICENSE",
+        "$TURBO_ROOT$/LICENSE.t3code",
+        "$TURBO_ROOT$/THIRD_PARTY_NOTICES.md",
+        "$TURBO_ROOT$/tsconfig*.json",
+        "$TURBO_ROOT$/pnpm-lock.yaml",
+        "$TURBO_ROOT$/pnpm-workspace.yaml",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/**/dist/**",
+        "!$TURBO_ROOT$/**/*.tsbuildinfo",
+        "!$TURBO_ROOT$/**/.local/**",
+        "!$TURBO_ROOT$/**/.turbo/**",
+        "!$TURBO_ROOT$/**/.tmp/**",
+        "!$TURBO_ROOT$/**/.env",
+        "!$TURBO_ROOT$/**/.env.*"
       ],
       "outputs": ["dist/**"],
       "cache": true

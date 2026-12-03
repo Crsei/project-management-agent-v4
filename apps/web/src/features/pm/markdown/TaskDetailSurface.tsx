@@ -1,6 +1,6 @@
 import { useEffect, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Circle, CircleCheck, CircleX } from 'lucide-react';
+import { Circle, CircleCheck, CircleX, GitPullRequest } from 'lucide-react';
 import { statusCategory, workflowFor } from '@pm-schema';
 import type { WorkspaceController } from './controller';
 import { usePmService } from '../service/pm-service';
@@ -8,7 +8,7 @@ import { Preview } from './Preview';
 import { MarkdownBodyEditor } from './MarkdownBodyEditor';
 import { splitTaskBody } from './document-body';
 import { TaskTitleField } from './TaskDocumentFields';
-import { TaskChildren, TaskDiscussionSection, TaskResourcesSection, useTaskArtifacts } from './TaskDetailRelated';
+import { TaskChildren, TaskDiscussionSection } from './TaskDetailRelated';
 import { useTaskComments } from '../service/use-task-comments';
 import { TaskContextSidebar } from './TaskContextSidebar';
 import { TaskBriefPanel } from './TaskBriefPanel';
@@ -16,6 +16,8 @@ import { TaskBriefSummary } from './TaskBriefSummary';
 import { TaskCodeDeliveryPanel } from './TaskCodeDeliveryPanel';
 import { taskStateLabel } from './task-status-label';
 import { useOptionalPmAgentPanel } from '../agent/agent-panel-context';
+import { TaskAgentRunChip } from './task-agent-runs';
+import { agentUrl } from '@/lib/agent-url';
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { RadixSelect } from '@/components/ui/radix-select';
 import './task-detail.css';
@@ -45,15 +47,14 @@ export function TaskDetailSurface({ controller: c, en, onOpenGraph, reviewEnable
   const agentPanel = useOptionalPmAgentPanel();
   const location = useLocation();
   const [briefView, setBriefView] = useState<'brief' | 'knowledge' | null>(null);
-  const [deliveryOpen, setDeliveryOpen] = useState(false);
   const [contextOpen, setContextOpen] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
   const [editingDescription, setEditingDescription] = useState(false);
+  const [deliveryRequest, setDeliveryRequest] = useState(0);
   const entity = c.entity;
   const task = c.selected;
   const projectId = entity?.project;
   const comments = useTaskComments(task?.id ?? '', projectId ?? '');
-  const artifacts = useTaskArtifacts(task?.id ?? '', projectId, !!projectId);
   const discussionTaskId = task?.id;
   useEffect(() => {
     if (!discussionTaskId || location.hash !== `#task-discussion-${discussionTaskId}`) return;
@@ -62,9 +63,9 @@ export function TaskDetailSurface({ controller: c, en, onOpenGraph, reviewEnable
   }, [location.hash, discussionTaskId]);
   if (!entity || !task) return null;
   const disabled = !c.canEditTaskDraft;
+  const category = statusCategory(entity, c.configuration);
   const childCount = c.files.filter(file => file.entity.entity === 'work_item' && file.entity.parent === task.id).length;
   const commentCount = comments.isPending || comments.error ? '—' : String(comments.data?.length ?? 0);
-  const resourceCount = artifacts.completeRead ? String(artifacts.referenced.size) : '—';
   const scrollToSection = (id: string) => document.getElementById(id)?.scrollIntoView({ block: 'start' });
   const t = (english: string, zh: string) => en ? english : zh;
   const workflow = workflowFor('work_item', c.configuration);
@@ -105,11 +106,12 @@ export function TaskDetailSurface({ controller: c, en, onOpenGraph, reviewEnable
         <button type="button" className="issue-context-toggle" aria-expanded={contextOpen} onClick={() => setContextOpen(value => !value)}>{t('Details', '详情')}</button>
       </div>
       {issue('title') && <small className="task-field-error" id="task-title-error">{issue('title')!.message}</small>}
-      <div className="issue-status-line"><span className="issue-state-chip" data-category={statusCategory(entity, c.configuration) ?? 'unknown'}>{stateLabel}</span>
+      <div className="issue-status-line"><span className="issue-state-chip" data-category={category ?? 'unknown'}>{stateLabel}</span>
+        {workspace && projectId && category === 'completed' && <button type="button" className="issue-meta-count issue-pr-shortcut" title={t('Open GitHub code delivery for this completed task; nothing is committed, pushed or merged automatically.', '打开此已完成任务的 GitHub 代码交付；不会自动提交、推送或合并。')} onClick={() => { if (!window.confirm(t('This task is completed. Open GitHub code delivery and prepare a Draft PR? You still choose the Agent Workspace and the actual remote base branch. Nothing is committed, pushed, merged or marked complete automatically.', '任务已完成。打开 GitHub 代码交付并准备 Draft PR？仍需选择 Agent Workspace 和实际远端基准分支；不会自动提交、推送、合并或改变任务状态。'))) return; setDeliveryRequest(value => value + 1); }}><GitPullRequest size={13} aria-hidden="true" />{t('Prepare Draft PR', '准备 Draft PR')}</button>}
         <button type="button" className="issue-meta-count" onClick={() => scrollToSection(`task-children-${task.id}`)}>{t('Subtasks', '子任务')} {childCount}</button>
-        {projectId && <button type="button" className="issue-meta-count" onClick={() => scrollToSection(`task-resources-${task.id}`)}>{t('Resources', '资料')} {resourceCount}</button>}
         {projectId && <button type="button" className="issue-meta-count" onClick={() => scrollToSection(`task-discussion-${task.id}`)}>{t('Comments', '评论')} {commentCount}</button>}
-        {workspace && projectId && <Link className="issue-meta-count" to={`/agent/runs?${new URLSearchParams({ view: "business", workspaceId: workspace.id, projectId, taskId: task.id })}`}>{t('Related Agent Runs', '关联 Agent 执行')}</Link>}
+        {workspace && projectId && <TaskAgentRunChip workspaceId={workspace.id} projectId={projectId} taskId={task.id} en={en} onOpen={() => setContextOpen(true)} />}
+        {workspace && projectId && <Link className="issue-meta-count" to={agentUrl("/runs", { view: "business", workspaceId: workspace.id, projectId, taskId: task.id })}>{t('Related Agent Runs', '关联 Agent 执行')}</Link>}
       </div>
       {disabled && <p className="task-readonly-note" role="status">{c.draftParseError ? t('The source is invalid. Saved values are shown; repair the Markdown source to edit fields.', '源码无效，当前显示已保存的值；请先修复 Markdown 源码。') : entity.archived ? t('Archived task. Restore it in Advanced properties before editing.', '任务已归档，请在高级属性中恢复后再编辑。') : c.ahead ? t('The source changed on disk. Compare and resolve versions before editing fields.', '磁盘源码已更改，请先比较并解决版本冲突。') : c.writesBlocked ? t('A write is pending or unconfirmed. Resolve its original recovery record before editing.', '有写入待确认或结果未知，请先核对原恢复记录。') : t('Task fields are currently read only. Review the access, source or configuration diagnostics.', '任务字段当前只读，请查看权限、源码或配置诊断。')}</p>}
       <section className={`task-description ${editingDescription ? 'is-editing' : ''}`} aria-labelledby="task-description-heading">
@@ -124,10 +126,9 @@ export function TaskDetailSurface({ controller: c, en, onOpenGraph, reviewEnable
           </div>}
         </InlineChangeReview>
       </section>
+      {workspace && projectId && <TaskCodeDeliveryPanel workspaceId={workspace.id} projectId={projectId} taskId={task.id} revision={task.revision} disabled={!c.canEditTaskDraft} en={en} openRequest={deliveryRequest} />}
       <div className="task-detail-related issue-document-sections">
         <TaskChildren controller={c} en={en} />
-        <TaskResourcesSection controller={c} en={en} />
-        {workspace && projectId && <section className="issue-delivery"><header className="issue-section-heading"><h2 className="issue-section-title">{t('Delivery result', '交付结果')}</h2><button type="button" className="issue-meta-count" onClick={() => setDeliveryOpen(true)}>{t('Review delivery', '交付审查')}</button></header><button type="button" className="issue-delivery-card" onClick={() => setDeliveryOpen(true)}><span>{t('Code delivery & evidence', '代码交付与证据')}</span><span aria-hidden="true">→</span></button></section>}
         <TaskDiscussionSection controller={c} en={en} />
       </div>
     </main>
@@ -138,7 +139,7 @@ export function TaskDetailSurface({ controller: c, en, onOpenGraph, reviewEnable
       {agentPanel && workspace && <section className="issue-context-card issue-agent-card" aria-label={t('Agent collaboration', 'Agent 协作')}>
         <header className="issue-context-card-heading"><h3>{t('Agent collaboration', 'Agent 协作')}</h3></header>
         <button type="button" className="issue-context-link" onClick={() => agentPanel.openPanel({ workspaceId: workspace.id, projectId, entityId: task.id, taskId: task.id, title: entity.title })}>{t('Open Agent chat', '打开 Agent 对话')}</button>
-        {projectId && <Link className="issue-context-link" to={`/agent/runs?${new URLSearchParams({ view: "business", workspaceId: workspace.id, projectId, taskId: task.id })}`}>{t('Related Runs & same Work Thread', '关联执行与同一 Work Thread')}</Link>}
+        {projectId && <Link className="issue-context-link" to={agentUrl("/runs", { view: "business", workspaceId: workspace.id, projectId, taskId: task.id })}>{t('Related Runs & same Work Thread', '关联执行与同一 Work Thread')}</Link>}
         <button type="button" className="issue-context-link" onClick={() => scrollToSection(`task-discussion-${task.id}`)}>{t('Same Issue Work Thread', '同一 Issue Work Thread')}</button>
       </section>}
       {projectId && <section className="issue-context-card issue-knowledge-card" aria-label={t('Knowledge and relations', '知识与关联')}>
@@ -150,12 +151,6 @@ export function TaskDetailSurface({ controller: c, en, onOpenGraph, reviewEnable
       <SheetContent side="right" size={640} className="issue-drawer">
         <SheetHeader><SheetTitle>{briefView === 'knowledge' ? t('Knowledge & relations', '知识与关联') : t('Execution brief', '执行简报')}</SheetTitle><SheetDescription>{briefView === 'knowledge' ? t('Scoped knowledge candidates and their sources.', '明确范围的候选知识与来源。') : t('Read-only task material. Viewing it does not dispatch a model.', '只读任务材料；查看不会派发模型。')}</SheetDescription></SheetHeader>
         <SheetBody>{briefView && <TaskBriefPanel key={`${task.id}:${task.revision}:${briefView}`} controller={c} en={en} focusSection={briefView} embedded />}</SheetBody>
-      </SheetContent>
-    </Sheet>
-    <Sheet open={deliveryOpen} onOpenChange={setDeliveryOpen}>
-      <SheetContent side="right" size={760} className="issue-drawer">
-        <SheetHeader><SheetTitle>{t('Delivery review', '交付审查')}</SheetTitle><SheetDescription>{t('Read-only code delivery, tests and CI evidence. Reviewing does not complete the task.', '只读代码交付、测试与 CI 证据；审查不会完成任务。')}</SheetDescription></SheetHeader>
-        <SheetBody>{workspace && projectId && <><TaskCodeDeliveryPanel key={`${workspace.id}:${task.id}:${task.revision}`} workspaceId={workspace.id} projectId={projectId} taskId={task.id} revision={task.revision} disabled={disabled || !!c.draft || !!c.ahead || c.writesBlocked} en={en} /><button type="button" className="issue-context-link issue-drawer-link" onClick={() => { setDeliveryOpen(false); requestAnimationFrame(() => scrollToSection(`task-resources-${task.id}`)); }}>{t('View resources & evidence', '查看关联资料与证据')}</button></>}</SheetBody>
       </SheetContent>
     </Sheet>
   </article>;

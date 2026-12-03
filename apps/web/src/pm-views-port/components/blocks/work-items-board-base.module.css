@@ -1,0 +1,78 @@
+.board {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  min-height: 100%;
+  width: max-content;
+  min-width: 100%;
+  padding: 16px;
+}
+.column {
+  width: 320px;
+  min-height: 240px;
+  /* Fill the board row so every column shares the tallest column's height and a
+     collapsed column keeps its vertical length instead of shrinking. */
+  height: 100%;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.column[data-collapsed="true"] {
+  width: 240px;
+}
+.items {
+  list-style: none;
+  padding: 8px;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.item {
+  position: relative;
+  border-radius: 8px;
+  min-width: 0;
+}
+.item[data-dragging] {
+  opacity: 0.6;
+  outline: 2px dashed var(--ring);
+}
+.board > [data-drop-target] {
+  outline: 2px solid var(--ring);
+  border-radius: 12px;
+}
+/* Drag and move stay available, but only surface on hover or keyboard focus. */
+.controls {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  display: none;
+  gap: 1px;
+  padding: 1px;
+  border-radius: 4px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--border);
+  align-items: center;
+}
+.item:hover > .controls,
+.item:focus-within > .controls {
+  display: flex;
+}
+@media (pointer: coarse) {
+  .controls {
+    display: flex;
+  }
+}
+.handle {
+  touch-action: none;
+  cursor: grab;
+}
+.commands {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 320px;
+  overflow: auto;
+}

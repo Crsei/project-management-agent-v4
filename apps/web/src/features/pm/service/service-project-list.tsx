@@ -13,8 +13,9 @@ import type { ProjectCollectionRecord, ProjectCollectionViewInteraction, Project
 import { ProjectSummaryIssues, type ProjectSummaryIssue } from "@/views/pm/project-list-4-surface"
 import { PmSearch } from "@/views/pm/presentation-page"
 import familyStyles from "@/views/pm/projects-views.module.css"
+import { PROJECT_CARD_AGENT_ASSISTANT_VISIBLE, PROJECT_CARD_PEOPLE_VISIBLE } from "@/views/pm/project-card-visibility"
 import { projectListViewAliases, projectListViews, projectListToCollection, resolveVariant, usePmDisplaySetting } from "./pm-display-settings"
-import { usePmEntities, usePmService, usePortfolioDashboard, useProjectDirectory, useProjectExtras } from "./pm-service"
+import { usePmEntities, usePmService, usePortfolioDashboard, useProjectDirectory, useProjectExtras, useProjectProgress } from "./pm-service"
 import { useI18n } from "@/lib/i18n-provider"
 import { usePmNoticeCenter } from "./pm-notice-center"
 import { allowed, CommandNotice, issueRecord, projectRecord, queryData, ServiceGuard, string, today, useText, writable, type QueryState } from "./pm-ui"
@@ -114,7 +115,7 @@ export function ServiceProjects() {
 function ServiceProjectList() {
   const projects = usePmEntities("project")
   const taskOpenMode = useWorkspaceStore(state => state.taskOpenMode)
-  const items = usePmEntities("work_item")
+  const { progress, query: taskProgress } = useProjectProgress()
   const milestones = usePmEntities("milestone")
   const extras = useProjectExtras()
   const directory = useProjectDirectory()
@@ -157,7 +158,7 @@ function ServiceProjectList() {
       if (!previous || date < previousDate || date === previousDate && milestone.id.localeCompare(previous.id) < 0) milestoneByProject.set(milestone.projectId, milestone)
     }
     return (projects.data ?? []).map(project => {
-      const record = projectRecord(project, items.data)
+      const record = projectRecord(project, progress)
       const extra = extraById.get(project.id)
       const people = directoryById.get(project.id)
       const milestone = milestoneByProject.get(project.id)
@@ -169,14 +170,14 @@ function ServiceProjectList() {
         coverVersionId: extra?.cover?.data.artifactVersionId ?? null,
         teams: people?.teams ?? null,
         members,
-        peopleContent: <ProjectPeopleSummary projectId={project.id} />,
+        peopleContent: PROJECT_CARD_PEOPLE_VISIBLE ? <ProjectPeopleSummary projectId={project.id} /> : undefined,
         ownerContent: <HumanIdentity userId={string(project.data.ownerId)} projectId={project.id} />,
         teamSize: members?.length ?? null,
         healthAssessment: portfolioById.get(project.id)?.health?.data ?? null,
         milestone: milestone ? { title: string(milestone.data.name), date: string(milestone.data.targetDate) || null } : null,
       }
     })
-  }, [projects.data, items.data, milestones.data, extras.data, directory.data, directory.error, portfolio.data])
+  }, [projects.data, progress, milestones.data, extras.data, directory.data, directory.error, portfolio.data])
   const visible = useMemo(() => {
     const query = interaction.search.trim().toLocaleLowerCase()
     const archive = interaction.quickView === "archived" ? "archived" : interaction.quickView === "active" ? "current" : interaction.archiveScope
@@ -201,6 +202,7 @@ function ServiceProjectList() {
   }, [all, interaction, rows, controls.sortKey, controls.sortDir, controls.completion, conditions])
   const selectedId = variant === "compact" ? searchParams.get("selected") ?? interaction.selectedId : interaction.selectedId
   const selected = all.find(project => project.id === selectedId) ?? visible[0] ?? null
+  const items = usePmEntities("work_item", selected?.id, "visible", variant === "compact" && !!selected)
   const selectedHidden = !!selected && !visible.some(project => project.id === selected.id)
   const resolvedInteraction = { ...interaction, selectedId: selected?.id ?? null }
   const canCreate = allowed(workspace, "planning.edit")
@@ -298,7 +300,7 @@ function ServiceProjectList() {
     capabilities={{ create: canCreate, edit: canEdit, star: canStar, openFullDetails: true, filters: { archive: true, updated: true, status: true, starred: !!extras.data && !extras.error, teamSize: !!directory.data && !directory.error } }}
     actions={{ setInteraction: updateInteraction, create: createProject, edit: editProject, star, openFullDetails: openProject }}
     headerActions={<><Button variant={interaction.quickView === "archived" ? "secondary" : "outline"} size="sm" onClick={() => { const next = new URLSearchParams(searchParams); if (archiveFromUrl === "archived") next.delete("archive"); else next.set("archive", "archived"); setSearchParams(next) }}><Archive className="size-3.5" aria-hidden="true" />{t("已归档项目", "Archived projects")}</Button>{allowed(workspace, "access.manage") && <Button variant="outline" size="sm" onClick={() => navigate(`${root}/members?tab=teams`)}>{t("团队管理", "Team management")}</Button>}</>}
-    renderProjectAction={project => <span className="inline-flex items-center gap-2">{variant !== "browse" && <ProjectPeopleSummary projectId={project.id} />}<AgentAssistantMenu projectId={project.id} /><ProjectMenuButton projectId={project.id} /></span>}
+    renderProjectAction={project => <span className="inline-flex items-center gap-2">{PROJECT_CARD_PEOPLE_VISIBLE && variant !== "browse" && <ProjectPeopleSummary projectId={project.id} />}{PROJECT_CARD_AGENT_ASSISTANT_VISIBLE && <AgentAssistantMenu projectId={project.id} />}<ProjectMenuButton projectId={project.id} /></span>}
     renderProjectContextMenu={(project, target) => <ProjectContextMenu projectId={project.id}>{target}</ProjectContextMenu>}
     toolbarActions={rows ? <ProjectRowsToolbar table={variant === "table"} interaction={interaction} setInteraction={setInteraction} controls={controls} setControls={setControls} sortKeys={sortKeys} statusOptions={statusOptions} conditions={conditions} setConditions={setFilterConditions} clearFilters={clearFilters} canCreate={canCreate} onCreate={createProject} /> : undefined}
     summarySort={variant === "compact" ? <div className="flex items-center gap-1"><ProjectSortSelect controls={controls} sortKeys={sortKeys} onChange={sortKey => setControls(previous => ({ ...previous, sortKey, sortDir: sortKey === "name" || sortKey === "owner" ? "asc" : "desc" }))} /><SortDirection controls={controls} onToggle={() => setControls(previous => ({ ...previous, sortDir: previous.sortDir === "asc" ? "desc" : "asc" }))} /></div> : undefined}
@@ -309,11 +311,12 @@ function ServiceProjectList() {
       sortDir: controls.sortDir,
       onSort: sortKey => setControls(previous => ({ ...previous, sortKey, sortDir: previous.sortKey === sortKey ? previous.sortDir === "asc" ? "desc" : "asc" : sortKey === "name" || sortKey === "owner" ? "asc" : "desc" })),
       onOpen: openProject,
-      rowActions: project => <span className="inline-flex items-center gap-2"><ProjectPeopleSummary projectId={project.id} /><ProjectMenuButton projectId={project.id} /></span>,
+      rowActions: project => <span className="inline-flex items-center gap-2">{PROJECT_CARD_PEOPLE_VISIBLE && <ProjectPeopleSummary projectId={project.id} />}<ProjectMenuButton projectId={project.id} /></span>,
     } : undefined}
     feedback={<div className={`space-y-2 text-xs text-muted-foreground ${variant === "table" ? "px-6 py-3 max-sm:px-4" : "mb-3"}`}>
       <ProjectReadNotices entries={[
-        { label: t("项目任务", "Project tasks"), query: items },
+        { label: t("项目任务统计", "Project task counts"), query: taskProgress },
+        ...(variant === "compact" && selected ? [{ label: t("项目任务", "Project tasks"), query: items }] : []),
         { label: t("里程碑", "Milestones"), query: milestones },
         { label: t("收藏与封面", "Favorites and covers"), query: extras },
         { label: t("项目身份与团队", "Project identities and teams"), query: directory },

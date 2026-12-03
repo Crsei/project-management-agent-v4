@@ -8,6 +8,7 @@ import { allowed } from '../service/pm-ui';
 import { teamTaskCreateProjectProblem } from '../service/team-task-actions-model';
 import { Properties } from './Properties';
 import { TaskBlockersField } from './TaskDetailRelated';
+import { TaskAgentRunsPanel } from './task-agent-runs';
 import { taskStateLabel } from './task-status-label';
 import { RadixSelect } from '@/components/ui/radix-select';
 
@@ -50,7 +51,8 @@ export function TaskContextSidebar({ controller: c, en }: { controller: Workspac
     if (action === 'delete') { c.setDeleteTarget(task); c.setDeleteConfirmation(''); c.setError(''); c.setRequestDiagnostics([]); }
     else void c.lifecycle(task, action);
   };
-  return <section className="issue-context-card issue-properties" aria-label={t('Task properties', '任务属性')}>
+  return <>
+    <section className="issue-context-card issue-properties" aria-label={t('Task properties', '任务属性')}>
     <header className="issue-context-card-heading"><h3>{t('Properties', '属性')}</h3><span className="issue-state-chip" data-category={statusCategory(entity, c.configuration) ?? 'unknown'}>{stateLabel}</span></header>
     <dl className="task-properties">
       {field('status', t('Status', '状态'), <Circle size={14} />, <RadixSelect {...inputProps('status')} aria-label={t('Task status', '任务状态')} value={entity.status ?? ''} onChange={event => c.patchTaskDraft({ status: event.target.value })}>{!workflow?.states.some(state => state.id === entity.status) && <option value={entity.status ?? ''}>{entity.status ?? t('Unavailable', '不可用')}</option>}{workflow?.states.map(state => <option key={state.id} value={state.id} disabled={state.id !== savedStatus && state.id !== entity.status && !workflow.transitions.some(transition => transition.from === savedStatus && transition.to === state.id)}>{taskStateLabel(state, en)}</option>)}</RadixSelect>)}
@@ -67,5 +69,7 @@ export function TaskContextSidebar({ controller: c, en }: { controller: Workspac
       {field('blocked_by', t('Blocked by', '阻塞项'), <GitBranch size={14} />, <TaskBlockersField controller={c} en={en} />)}
     </dl>}
     <details className="task-advanced-properties issue-advanced-properties"><summary>{t('Advanced properties & lifecycle', '高级属性与生命周期')}</summary><Properties file={task} entity={entity} files={c.files} configuration={c.configuration} disabled={disabled} lifecycleDisabled={!c.canManageLifecycle(c.selectedId) || c.draftInvalid} dirty={!!c.draft} draftMode excludeFields={sidebarFields} section="properties" en={en} onPatch={c.patchTaskDraft} onLink={c.wikiLink} onLifecycle={lifecycle} onContext={() => { void c.loadContext(); }} /></details>
-  </section>;
+  </section>
+    {project && workspace && <TaskAgentRunsPanel workspaceId={workspace.id} projectId={project} taskId={task.id} en={en} />}
+  </>;
 }

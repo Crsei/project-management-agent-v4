@@ -25,7 +25,7 @@
 | [threads.ts](../../apps/server/agent/src/durable/threads.ts) | `ThreadMetadata`、`saveFormattedMessage`、`bindMessageTurnContext`、`freezeThreadExecution`、`deleteThread`：消息树、受理绑定、删除范围 |
 | [chat-runtime.ts](../../apps/server/agent/src/durable/chat-runtime.ts) | `submitChat`、`bindExecutionInput`、`settleChat`、`continueChat`、`startChatRuntime`、`continueChatRecovery`：受理、终态与重启 |
 | [chat.ts](../../apps/server/agent/src/chat.ts)、[chat-actions.ts](../../apps/server/agent/src/chat-actions.ts) | 现行 HTTP、归档／删除门禁、当前权限投影、输出／队列入口 |
-| [message-queue.ts](../../apps/server/agent/src/durable/message-queue.ts)、[queue-coordinator.ts](../../apps/web/src/features/agent/src/chat/queue-coordinator.ts) | 显式草稿、派发身份、前台推进、unknown 核对及重启暂停 |
+| [message-queue.ts](../../apps/server/agent/src/durable/message-queue.ts)、[queue-coordinator.ts](../../apps/agent-web/src/features/agent/src/chat/queue-coordinator.ts) | 显式草稿、派发身份、前台推进、unknown 核对及重启暂停 |
 | [thread-actions.ts](../../apps/server/agent/src/durable/thread-actions.ts)、[engine.ts](../../apps/server/agent/src/durable/engine.ts)、[thread-sidebar.ts](../../apps/server/agent/src/durable/thread-sidebar.ts) | Fork／rewind／steer、每线程进程内执行锁、侧栏独立 revision 与派生活动 |
 | [native-output.ts](../../apps/server/agent/src/durable/native-output.ts)、[continuation.ts](../../apps/server/agent/src/providers/t3code/continuation.ts) | 输出序号／快照、live 交互闭包、原生续聊强边界与所属线程 |
 | [pm-tools.ts](../../apps/server/agent/src/pm-tools.ts)、[pm-tool-transport.ts](../../apps/server/agent/src/pm-tool-transport.ts)、[pm-visibility.ts](../../apps/server/agent/src/pm-visibility.ts) | 原 operation、派发证据、结果核对、正文可见性和污染的原生上下文 |

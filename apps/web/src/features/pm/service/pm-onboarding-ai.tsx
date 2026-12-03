@@ -7,6 +7,7 @@ import { BundledSkillsPanel } from "@/components/bundled-skills-panel"
 import { onboardingProviderUrl } from "@/lib/onboarding-navigation"
 import { usePmService } from "./pm-service"
 import { useText } from "./pm-ui"
+import { pmApiUrl } from "@/lib/api-base"
 
 const accessSchema = z.object({ authorized: z.boolean() })
 const providersSchema = z.object({ providers: z.array(z.object({
@@ -36,7 +37,7 @@ export function useOnboardingAiStatus(enabled = true): OnboardingAiStatus {
       if (!controller.signal.aborted) setSnapshot({ owner, request, value })
     }
     const read = async () => {
-      const access = await fetch("/agent/api/access", { credentials: "same-origin", cache: "no-store", signal })
+      const access = await fetch(pmApiUrl("/agent/api/access"), { credentials: "same-origin", cache: "no-store", signal })
       if (access.status === 401 || access.status === 403) {
         store({ status: "access-required", configured: false, providers: [] })
         return
@@ -46,7 +47,7 @@ export function useOnboardingAiStatus(enabled = true): OnboardingAiStatus {
         store({ status: "access-required", configured: false, providers: [] })
         return
       }
-      const response = await fetch("/agent/api/providers", { credentials: "same-origin", cache: "no-store", signal })
+      const response = await fetch(pmApiUrl("/agent/api/providers"), { credentials: "same-origin", cache: "no-store", signal })
       if (response.status === 401 || response.status === 403) {
         store({ status: "access-required", configured: false, providers: [] })
         return

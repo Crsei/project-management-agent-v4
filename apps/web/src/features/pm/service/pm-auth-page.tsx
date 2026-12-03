@@ -9,6 +9,7 @@ import { Field } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { useI18n } from "@/lib/i18n-provider"
 import { pmErrorMessage, usePmService } from "./pm-service"
+import { PmEmbedBack } from "./pm-embed-back"
 import { useText } from "./pm-ui"
 import styles from "./pm-auth-page.module.css"
 
@@ -23,6 +24,7 @@ export function PmAuthPageShell({ children, toolbar, split = true }: {
   return (
     <div className={styles.shell}>
       <header className={`${styles.header} desktop-titlebar desktop-titlebar-reserve-controls desktop-titlebar-traffic-lights`}>
+        <PmEmbedBack />
         <Link to="/pm" className={styles.brand}>
           <DovspaceMark decorative />
           <DovspaceWordmark />
@@ -48,7 +50,7 @@ export function PmAuthPageShell({ children, toolbar, split = true }: {
       </main>
       <footer className={styles.footer}>
         <span>© Dovspace</span>
-        <a href="/legal.html" target="_blank" rel="noreferrer">{t("许可与对应源码", "License and corresponding source")}</a>
+        <a href="/pm/legal.html" target="_blank" rel="noreferrer">{t("许可与对应源码", "License and corresponding source")}</a>
         <span>{t("为团队协作而建", "Built for working together")}</span>
       </footer>
     </div>

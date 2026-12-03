@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { stringify as stringifyYaml } from 'yaml';
 import { entityDefinitions, entityKinds, workflowFor, type EntityKind, type FileRecord } from '@pm-schema';
 import { Bot, LoaderCircle } from 'lucide-react';
+import { agentUrl } from '@/lib/agent-url';
 import { useI18n } from '@/lib/i18n-provider';
 import { EntityFields } from './EntityFields';
 import { Diagnostics } from './Diagnostics';
@@ -149,10 +150,11 @@ export function EntityCreationSurface({ mode, initial, projectId, draftId, onCre
       {documentMode ? <div className="doc-toolbar">
         <span className="doc-toolbar-status" role="status">{(c.busy || dirty) && (c.busy ? t('正在创建…', 'Creating…') : c.storageFailed ? t('草稿仅保留在此页内存', 'Draft is only in this page') : t('草稿已自动保存在此浏览器', 'Draft saved in this browser'))}</span>
         <button type="button" className="secondary-button doc-agent-button" onClick={() => {
-          const next = new URLSearchParams({ workspace: workspace?.id || workspaceSlug || '' });
-          if (project) next.set('project', project);
-          next.set('returnTo', `${location.pathname}${location.search}${location.hash}`);
-          navigate(`/agent/workspace?${next}`);
+          navigate(agentUrl("/workspace", {
+            workspace: workspace?.id || workspaceSlug || "",
+            projectId: project,
+            returnTo: `${location.pathname}${location.search}${location.hash}`,
+          }));
         }} aria-label={t('打开 Agent 助手', 'Open the Agent assistant')} title={t('打开 Agent 助手；当前项目作为上下文，未保存草稿会保留', 'Open the Agent assistant with this project as context; the draft is kept')}><Bot size={15} aria-hidden="true" />Agent</button>
         <button type="submit" className="primary-button" data-busy={c.busy || undefined} data-testid="create-task-submit" disabled={submitDisabled}>
           {c.busy && <LoaderCircle className="doc-spinner" size={14} aria-hidden="true" />}{submitLabel}

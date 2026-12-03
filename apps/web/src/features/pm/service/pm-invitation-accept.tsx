@@ -6,6 +6,7 @@ import { DovspaceMark, DovspaceWordmark, DovspaceLoading } from "@/components/do
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useI18n } from "@/lib/i18n-provider"
+import { PM_API_BASE } from "@/lib/api-base"
 
 type AcceptancePhase = "ready" | "submitting" | "unknown" | "checking" | "retry-ready" | "accepted"
 const acceptanceOutcome = z.object({ workspaceId: z.string().uuid(), userId: z.string().uuid(), email: z.email(), alreadyAccepted: z.boolean() })
@@ -22,7 +23,7 @@ export function PmInvitationAcceptPage() {
   const navigate = useNavigate()
   const { locale } = useI18n()
   const t = useCallback((zh: string, en: string) => locale === "en" ? en : zh, [locale])
-  const [client] = useState(() => new ProjectManagementClient({ baseUrl: window.location.origin, auth: { type: "cookie", credentials: "same-origin" } }))
+  const [client] = useState(() => new ProjectManagementClient({ baseUrl: window.location.origin, pathPrefix: PM_API_BASE, auth: { type: "cookie", credentials: "same-origin" } }))
   // Keep this initializer pure: React StrictMode can call it twice before effects.
   const [token, setToken] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get("token") ?? "")
   const [inspection, setInspection] = useState<InvitationInspectDto | null>(null)

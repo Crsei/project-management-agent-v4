@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import { Hono } from "hono";
-import { chatOnlyExecutionSelection } from "@agent-workspace/contracts/chat";
+import { chatOnlyExecutionSelection, readSessionClassification } from "@agent-workspace/contracts/chat";
 import { chatRoutes } from "./chat.ts";
 import { chatRequestIdentity, getChatGeneration, lookupChatSubmission, type ChatGeneration } from "./durable/chat-runtime.ts";
 import { closeStore, getDatabase, readRecord, writeRecord } from "./durable/store.ts";
@@ -56,6 +56,9 @@ function statusRequest(id: string, status: "regular" | "archived") {
     method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ status, lifecycleRevision: getThread(id)?.lifecycleRevision ?? 0 }),
   });
 }
+function classificationRequest(id: string, body: Record<string, unknown>) {
+  return app.request(`http://localhost/api/chat/threads/${id}/classification`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+}
 function deletionRequest(id: string, operationId: string, lifecycleRevision: number, expectedGenerationId: string | null, stopActive: boolean) {
   return app.request(`http://localhost/api/chat/threads/${id}`, { method: "DELETE",
     headers: { "content-type": "application/json", "Idempotency-Key": operationId },
@@ -75,6 +78,24 @@ function seedGeneration(threadId: string, status: "queued" | "running" = "queued
   writeRecord("chat:generations", generation.id, generation);
   return generation;
 }
+
+test("session classification updates display metadata with revision CAS and clearing", async () => {
+  seedHistory("classified");
+  assert.equal((await classificationRequest("classified", {
+    revision: 0, creator: "Alice", waitingFor: "Bob", stage: "review", tags: ["ui", "board"], topics: ["filters"],
+  })).status, 200);
+  const created = getThread("classified")!;
+  assert.equal(created.revision, 1);
+  assert.deepEqual(readSessionClassification(created.custom), {
+    creator: "Alice", waitingFor: "Bob", stage: "review", tags: ["ui", "board"], topics: ["filters"],
+  });
+  assert.equal((await classificationRequest("classified", { revision: 0, stage: "development" })).status, 409);
+  assert.equal((await classificationRequest("classified", { revision: 1, waitingFor: null, tags: [] })).status, 200);
+  assert.deepEqual(readSessionClassification(getThread("classified")!.custom), {
+    creator: "Alice", stage: "review", topics: ["filters"],
+  });
+  assert.equal(getThread("classified")!.revision, 2);
+});
 
 test("archive and restore preserve execution selection, history and settings while PM is unavailable", async () => {
   seedHistory("history");

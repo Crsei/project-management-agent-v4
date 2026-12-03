@@ -1,6 +1,6 @@
 import { ProductCanvasPage } from "@/features/pm/product-roadmap/ProductCanvasPage"
 import { ProductRoadmapPage } from "@/features/pm/product-roadmap/ProductRoadmapPage"
-import { lazy, Suspense } from "react"
+import { lazy, Suspense, useEffect } from "react"
 import { Navigate, Outlet, Route, Routes, useLocation, useParams } from "react-router"
 import { PmHome, PmLabLayout, PmProductLayout } from "@/features/pm/pm-shell"
 import { PmErrorRoute } from "@/routes/error-page"
@@ -27,14 +27,11 @@ import { ServiceTaskCreationPage } from "@/features/pm/markdown/page"
 import { ServiceWorkspaceHome } from "@/features/pm/service/service-workspace-home"
 import { PmOnboarding } from "@/features/pm/service/pm-onboarding"
 import { AccountSecurityPage, PasswordRecoveryPage, VerifyRecoveryEmailPage } from "@/features/pm/service/account-recovery-pages"
-import { AgentChatPage } from "@/features/pm/agent/agent-chat-page"
 import { useWorkspaceStore } from "@/providers/app-providers"
 import { PmServiceProvider, usePmService } from "@/features/pm/service/pm-service"
 import { ServiceGuard } from "@/features/pm/service/pm-ui"
-import { loadAgentApp } from "@/lib/agent-app-module"
-import { RouteErrorBoundary, RouteLoading } from "@/components/blocks/route-feedback"
-const AgentApp = lazy(loadAgentApp)
-const ConnectAgentPage = lazy(() => import("@/features/agent/src/mcp/connect-agent"))
+import { RouteLoading } from "@/components/blocks/route-feedback"
+import { postPmEmbed } from "@/lib/embed"
 const AgentRunBoardDemo = lazy(() => import("@/views/pm/agent-run-board-demo"))
 const MobileDemo = lazy(() => import("@/views/pm/mobile-demo"))
 
@@ -55,13 +52,31 @@ function WorkspaceStartRoute() {
 }
 
 /** Real service routes and explicitly isolated component demonstrations. */
+/** The workspace-level Agent entry now belongs to the extracted `/agent` app. */
+function LegacyAgentRoute() {
+  const { workspace } = usePmService()
+  const { workspaceSlug } = useParams<{ workspaceSlug: string }>()
+  const target = `/agent/workspace?${new URLSearchParams({ workspace: workspace?.id || workspaceSlug || "" })}`
+  useEffect(() => { window.location.replace(target) }, [target])
+  return <RouteLoading message="正在打开 Agent…" />
+}
+
+/** PM client-side links to `/agent` must leave this document and load Agent Web. */
+function AgentExternalRoute() {
+  const location = useLocation()
+  useEffect(() => { window.location.replace(`${location.pathname}${location.search}${location.hash}`) }, [location])
+  return <RouteLoading message="正在打开 Agent…" />
+}
+
 export function AppRoutes() {
   const location = useLocation()
+  useEffect(() => {
+    postPmEmbed({ type: "pm:route", path: `${location.pathname}${location.search}${location.hash}` })
+  }, [location.pathname, location.search, location.hash])
   return (
     <Routes>
       <Route path="/" element={<Navigate to="/pm" replace />} />
-      <Route path="/agent/*" element={<RouteErrorBoundary resetKey={location.pathname}><Suspense fallback={<RouteLoading />}><AgentApp /></Suspense></RouteErrorBoundary>} />
-      <Route path="/connect-agent" element={<RouteErrorBoundary resetKey={location.pathname}><Suspense fallback={<RouteLoading message="正在核对连接请求…" />}><ConnectAgentPage /></Suspense></RouteErrorBoundary>} />
+      <Route path="/agent/*" element={<AgentExternalRoute />} />
       <Route path="/pm/invitations/accept" element={<PmInvitationAcceptPage />} />
       <Route path="/pm/register" element={<PmServiceProvider><PmRegisterPage /></PmServiceProvider>} />
       <Route path="/pm/account" element={<PmServiceProvider><Outlet /></PmServiceProvider>}>
@@ -94,7 +109,7 @@ export function AppRoutes() {
         <Route path=":workspaceSlug/issues/new" element={<ServiceTaskCreationPage />} />
         <Route path=":workspaceSlug/entities/:entityId" element={<ServiceEntityPage />} />
         <Route path=":workspaceSlug/documents" element={<ServiceDocuments />} />
-        <Route path=":workspaceSlug/agent" element={<AgentChatPage />} />
+        <Route path=":workspaceSlug/agent" element={<LegacyAgentRoute />} />
         <Route path=":workspaceSlug/views" element={<ServiceViews />} />
         <Route path=":workspaceSlug/members" element={<ServicePeople />} />
         <Route path=":workspaceSlug/notifications" element={<ServiceNotifications />} />

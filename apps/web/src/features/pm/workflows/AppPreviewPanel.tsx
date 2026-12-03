@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { workspaceClient } from '@agent/src/network';
+import { workspaceClient } from '@/lib/agent-client';
 import type { TaskCodeDelivery } from '../../../../../../packages/contracts/src/task-code-delivery';
 import type { AppPreviewState } from '../../../../../../packages/contracts/src/task-app-preview';
 

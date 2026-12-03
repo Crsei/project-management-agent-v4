@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import {
   chatBodySchema, chatGenerationLifecycleSchema, chatQueueActionSchema, createThreadSchema, savedChatDraftSchema,
-  storedMessageSchema, threadDeleteSchema, threadPatchSchema, threadSidebarActionSchema,
+  sessionClassificationUpdateSchema, storedMessageSchema, threadDeleteSchema, threadPatchSchema, threadSidebarActionSchema,
   type ChatGenerationLifecycle,
 } from '../agent-contracts/src/chat.ts';
 import { agentOutputFrameSchema, commandOutputFrameSchema, nativeInteractionResponseSchema } from '../agent-contracts/src/output.ts';
@@ -28,6 +28,7 @@ const help = `  agent folder list | directories [--path SERVER_ABSOLUTE_PATH]
   agent session list [--status regular|archived|all] | read|execution|actions ID
   agent session create --file CREATE.json
   agent session update ID --file PATCH.json
+  agent session classify ID --revision N [--creator TEXT] [--waiting-for TEXT] [--stage TEXT] [--tags A,B] [--topics A,B] [--clear creator,waiting-for,stage,tags,topics,all]
   agent session rename ID --revision N --title TITLE
   agent session archive|restore ID --lifecycle-revision N
   agent session delete ID --operation ORIGINAL_KEY --lifecycle-revision N --confirm true --generation ID|none --stop-active true|false
@@ -62,6 +63,7 @@ const help = `  agent folder list | directories [--path SERVER_ABSOLUTE_PATH]
   agent approval respond GENERATION_ID REQUEST_ID --file RESPONSE.json
   All commands accept --origin AGENT_SERVICE_URL. Unconfigured loopback needs no Agent login; configured access remains independent from PM login.
   Chat/history/output/approval commands accept --pm-context true to explicitly attach current native PM identity.
+  Session classification (creator/waiting/stage/tags/topics) is display/filter metadata only; it never grants PM approval or marks work complete.
   Lifecycle reads and stop checks expose only original identities/status/timestamps, never content or PM authority.
   Pure Agent-only commands never require or automatically read PM credentials.
   JSON/YAML files use the existing native service schemas; no actor/grant/HTTP-path overrides.
@@ -159,6 +161,23 @@ async function prepare(resource: string, args: string[]): Promise<({ operation: 
       const patch = await file(threadPatchSchema.extend({ settings: threadPatchSchema.shape.settings.unwrap().strict().optional(), revision: revisionSchema }).refine(value => Object.keys(value).some(key => key !== 'revision'), 'Specify a Session change.'), values.file);
       if (patch.status && patch.lifecycleRevision === undefined) throw new Error('Archive/restore requires lifecycleRevision in PATCH.json.');
       return result({ route: threadRoute(first), method: 'PUT', body: patch }, values);
+    }
+    if (action === 'classify') {
+      values = options(args.slice(2), ['revision', 'creator', 'waiting-for', 'stage', 'tags', 'topics', 'clear']);
+      const revision = integer(values.revision, '--revision');
+      const cleared = new Set((values.clear ?? '').split(',').map(entry => entry.trim()).filter(Boolean));
+      const clearAll = cleared.has('all');
+      const text = (name: string, value: string | undefined) => clearAll || cleared.has(name) ? null : value;
+      const list = (value: string | undefined) => value === undefined ? undefined : [...new Set(value.split(',').map(entry => entry.trim()).filter(Boolean))];
+      const body = sessionClassificationUpdateSchema.parse({
+        revision,
+        creator: text('creator', values.creator),
+        waitingFor: text('waiting-for', values['waiting-for']),
+        stage: text('stage', values.stage),
+        tags: clearAll || cleared.has('tags') ? null : list(values.tags),
+        topics: clearAll || cleared.has('topics') ? null : list(values.topics),
+      });
+      return result({ route: `${threadRoute(first)}/classification`, method: 'PUT', body }, values);
     }
     if (action === 'rename' || action === 'archive' || action === 'restore') {
       values = options(args.slice(2), action === 'rename' ? ['revision', 'title'] : ['lifecycle-revision']);

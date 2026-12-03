@@ -28,8 +28,11 @@ export function ProjectTeams({ projectId }: { projectId: string }) {
   const current = query.data?.projects.find(project => project.projectId === projectId)
   if (!current) return <p>{t("项目不可访问。", "Project unavailable.")}</p>
   return <div className="space-y-3 text-sm">
-    {current.teams.length ? current.teams.map(team => <div key={team.id} className="space-y-2 rounded-md border p-3"><Link className="font-medium hover:underline" to={`/pm/${encodeURIComponent(workspace!.id)}/members?tab=teams&teamId=${encodeURIComponent(team.id)}`}>{team.name}</Link><div className="flex flex-wrap gap-2">{team.members.length ? team.members.map(member => <MemberAvatar key={member.id} member={{ userId: member.id, name: member.name }} workspaceSlug={workspace!.id} showName />) : t("没有当前可见成员。", "No currently visible members.")}</div></div>) : <p className="text-muted-foreground">{t("尚未关联团队。", "No teams assigned.")}</p>}
-    <p className="text-xs text-muted-foreground">{t("团队关联不会授予项目访问权限；仅展示当前有权访问本项目的成员。", "Team assignments never grant project access; only members currently authorized for this project are shown.")}</p>
+    {current.teams.length ? <div className="grid min-w-0 gap-3">{current.teams.map(team => <div key={team.id} className="min-w-0 rounded-lg border p-3">
+      <Link className="font-medium hover:underline" to={`/pm/${encodeURIComponent(workspace!.id)}/members?tab=teams&teamId=${encodeURIComponent(team.id)}`}>{team.name}</Link>
+      <p className="mt-1 text-xs text-muted-foreground">{team.members.length} {t("名成员", "members")}</p>
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">{team.members.length ? team.members.slice(0, 6).map(member => <MemberAvatar key={member.id} member={{ userId: member.id, name: member.name }} workspaceSlug={workspace!.id} size={24} />) : <span className="text-xs text-muted-foreground">{t("没有当前可见成员。", "No currently visible members.")}</span>}{team.members.length > 6 && <span className="text-xs text-muted-foreground">+{team.members.length - 6}</span>}</div>
+    </div>)}</div> : <p className="text-muted-foreground">{t("尚未关联团队。", "No teams assigned.")}</p>}
   </div>
 }
 

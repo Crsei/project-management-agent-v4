@@ -1,8 +1,9 @@
+import { readFile, readdir, writeFile } from "node:fs/promises"
+import path from "node:path"
 import { fileURLToPath } from "node:url"
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
-import { defineConfig, loadEnv, type ProxyOptions } from "vite"
-import { openHandsProvenancePlugin } from "../../vendor/openhands-extensions/scripts/web-build.mjs"
+import { defineConfig, loadEnv, type Plugin, type ProxyOptions } from "vite"
 
 const workspaceRoot = fileURLToPath(new URL("../..", import.meta.url))
 
@@ -10,12 +11,14 @@ export default defineConfig(({ command, mode, isPreview }) => {
   const isolatedChecks = process.env.DOVSPACE_ISOLATED_CHECKS === "1"
   const env = { ...(isolatedChecks ? {} : loadEnv(mode, workspaceRoot, "")), ...process.env }
   const port = Number(env.PM_WEB_PORT ?? 4326)
+  // One build serves both standalone PM (`/pm/`) and the same-origin Paseo edge.
+  const webBase = (env.PM_WEB_BASE ?? "/pm/").trim()
+  if (!webBase.startsWith("/") || !webBase.endsWith("/")) throw new Error("PM_WEB_BASE must be an absolute path ending with /")
   const setting = env.PM_ENABLE_LAB
   if (setting !== undefined && setting !== "true" && setting !== "false") {
     throw new Error("PM_ENABLE_LAB must be true or false")
   }
   const labEnabled = setting === "true" || (command === "serve" && !isPreview && setting !== "false")
-  const isStorybook = process.env.STORYBOOK === "true"
   const agentTarget = new URL(env.AGENT_WORKSPACE_API_URL ?? `http://127.0.0.1:${env.AGENT_WORKSPACE_API_PORT ?? 4325}`)
   if (!['http:', 'https:'].includes(agentTarget.protocol) || agentTarget.username || agentTarget.password) {
     throw new Error("AGENT_WORKSPACE_API_URL must be an HTTP(S) server URL without credentials.")
@@ -46,12 +49,47 @@ export default defineConfig(({ command, mode, isPreview }) => {
     proxyTimeout: 0,
     rewrite: path => path.replace(/^\/agent(?=\/api(?:\/|\?|$))/, ""),
   }
-  const proxy = { "^/agent/api(?:/|\\?|$)": agentProxy, "/api": pmProxy, "/health": pmProxy, "/openapi.json": pmProxy }
+  // `/pm-api` is the shared-origin alias of the PM gateway root. The legacy
+  // root routes stay for direct PM API clients and older web bundles.
+  const prefixedPmProxy: ProxyOptions = { ...pmProxy, rewrite: path => path.replace(/^\/pm-api/, "") }
+  const prefixedAgentProxy: ProxyOptions = {
+    ...agentProxy,
+    rewrite: path => path.replace(/^\/pm-api/, "").replace(/^\/agent(?=\/api(?:\/|\?|$))/, ""),
+  }
+  const proxy = {
+    "^/agent/api(?:/|\\?|$)": agentProxy,
+    "^/pm-api/agent/api(?:/|\\?|$)": prefixedAgentProxy,
+    "/pm-api": prefixedPmProxy,
+    "/api": pmProxy,
+    "/health": pmProxy,
+    "/openapi.json": pmProxy,
+  }
   const hmrPort = env.VITE_HMR_CLIENT_PORT ? Number(env.VITE_HMR_CLIENT_PORT) : undefined
+  let resolvedRoot = workspaceRoot
+  // LightningCSS (Tailwind's pipeline) resolves imported KaTeX font URLs to
+  // root-absolute `/assets/...` after Vite's base handling. Rewrite every emitted
+  // CSS asset so the deployed `/pm` mount stays self-contained.
+  const rebaseCssAssetUrls: Plugin = {
+    name: "pm-base-asset-urls",
+    apply: "build",
+    configResolved(config) { resolvedRoot = config.root },
+    async closeBundle() {
+      if (webBase === "/") return
+      const assets = path.resolve(resolvedRoot, "dist", "assets")
+      for (const name of await readdir(assets).catch(() => [])) {
+        if (!name.endsWith(".css")) continue
+        const file = path.join(assets, name)
+        const text = await readFile(file, "utf8")
+        const next = text.replace(/url\((["']?)\/assets\//g, `url($1${webBase}assets/`)
+        if (next !== text) await writeFile(file, next)
+      }
+    },
+  }
   return {
+    base: webBase,
     envDir: isolatedChecks ? false : workspaceRoot,
     define: { "import.meta.env.PM_LAB_ENABLED": JSON.stringify(labEnabled) },
-    plugins: [react(), tailwindcss(), ...(isStorybook ? [] : [openHandsProvenancePlugin()])],
+    plugins: [react(), tailwindcss(), rebaseCssAssetUrls],
     resolve: {
       alias: [
         { find: /^@pm\/ui$/, replacement: fileURLToPath(new URL("../../packages/ui/src/index.ts", import.meta.url)) },

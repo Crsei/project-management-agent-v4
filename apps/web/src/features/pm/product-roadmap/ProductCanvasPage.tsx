@@ -16,6 +16,7 @@ import { canvasNodeLabel } from './canvas-presentation';
 import { CanvasFeatureEditor } from './CanvasFeatureEditor';
 import { ProjectDeliveryEvidence } from './ProjectDeliveryEvidence';
 import './product-roadmap.css';
+import { pmApiUrl } from '@/lib/api-base';
 const fields: [keyof ProductBrief, string][] = [['idea','想做什么产品'],['audience','给谁使用'],['problem','解决什么问题'],['journey','核心需求与用户流程'],['success','第一版如何验收'],['nonGoals','本期不做什么'],['sharedContract','技术与运行约束'],['assumptions','假设与待确认问题']];
 async function request(url: string, action?: RoadmapAction): Promise<RoadmapRead> {
   const response = await fetch(url, { method: action ? 'POST' : 'GET', credentials: 'same-origin', headers: action ? { 'Content-Type': 'application/json' } : {}, ...(action ? { body: JSON.stringify(action) } : {}), signal: AbortSignal.timeout(20000) });
@@ -26,7 +27,7 @@ export function ProductCanvasPage() {
   return <ServiceGuard>{s.actor && s.workspace && projectId && <CanvasWorkbench key={`${s.actor.id}:${s.actorEpoch}:${s.workspace.id}:${s.workspace.version}:${projectId}`} workspaceId={s.workspace.id} projectId={projectId} actorId={s.actor.id} canEdit={s.workspace.capabilities.includes('planning.edit') && (s.workspace.projectIds === null || s.workspace.projectIds.includes(projectId))} />}</ServiceGuard>;
 }
 function CanvasWorkbench({ workspaceId, projectId, actorId, canEdit }: { workspaceId: string; projectId: string; actorId: string; canEdit: boolean }) {
-  const url = `/api/v1/workspaces/${workspaceId}/projects/${projectId}/product-roadmap`, key = `pm-product-roadmap:${window.location.origin}:${actorId}:${workspaceId}:${projectId}`;
+  const url = pmApiUrl(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/product-roadmap`), key = `pm-product-roadmap:${window.location.origin}:${actorId}:${workspaceId}:${projectId}`;
   const [data,setData] = useState<RoadmapRead | null>(null), [plan,setPlan] = useState<RoadmapPlan>(emptyRoadmap), [revision,setRevision] = useState('');
   const [dirty,setDirty] = useState(false), [busy,setBusy] = useState(false), [pending,setPending] = useState<RoadmapAction | null>(null), [error,setError] = useState('');
   const [panel,setPanel] = useState<'prd'|'experience'|'generate'|'preview'|null>(null), [selected,setSelected] = useState<string|null>(null), [run,setRun] = useState<CanvasRun|null>(null), [confirm,setConfirm] = useState('');

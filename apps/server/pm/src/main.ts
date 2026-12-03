@@ -14,7 +14,7 @@ const invitationMail = readInvitationMailConfig();
 const accountRecoveryMail = readAccountRecoveryMailConfig();
 const im = readImGatewayConfig();
 const storage = runtime.databaseUrl ? readBlobStoreConfig() : { provider: 'disabled' as const };
-const app = buildApp({ logger: true, ...(runtime.databaseUrl ? { databaseUrl: runtime.databaseUrl } : {}), blobStore: createBlobStore(storage), blobStorageLocator: blobStorageLocator(storage), coreWorkspaceRoot: runtime.coreWorkspaceRoot, chatSpaceRoot: runtime.chatSpaceRoot, localProjects: runtime.localProjects, publicOrigin: runtime.publicOrigin, cookieSecure: runtime.cookieSecure, ...(invitationMail ? { invitationMail } : {}), ...(accountRecoveryMail ? { accountRecoveryMail } : {}), webhooks: readWebhookConfig(), ...(im ? { im } : {}) });
+const app = buildApp({ logger: true, ...(runtime.databaseUrl ? { databaseUrl: runtime.databaseUrl } : {}), blobStore: createBlobStore(storage), blobStorageLocator: blobStorageLocator(storage), coreWorkspaceRoot: runtime.coreWorkspaceRoot, chatSpaceRoot: runtime.chatSpaceRoot, localProjects: runtime.localProjects, publicOrigin: runtime.publicOrigin, cookieSecure: runtime.cookieSecure, ...(process.env.PM_SESSION_COOKIE_PATH ? { cookiePath: process.env.PM_SESSION_COOKIE_PATH } : {}), ...(invitationMail ? { invitationMail } : {}), ...(accountRecoveryMail ? { accountRecoveryMail } : {}), webhooks: readWebhookConfig(), ...(im ? { im } : {}) });
 let closing = false;
 
 async function shutdown() {

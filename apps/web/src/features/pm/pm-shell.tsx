@@ -4,6 +4,7 @@ import { onlineManager } from "@tanstack/react-query"
 import { ApiError } from "@contracts"
 import {
   Bell,
+  Bot,
   Check,
   CalendarDays,
   CalendarClock,
@@ -20,6 +21,7 @@ import {
   Moon,
   Monitor,
   PanelsTopLeft,
+  PanelLeftOpen,
   Settings as SettingsIcon,
   Sun,
   Star,
@@ -28,6 +30,7 @@ import {
 } from "lucide-react"
 import { WorkspaceShell } from "@/components/blocks/workspace-shell"
 import { DovspaceBrandLink } from "@/components/dovspace-brand"
+import { agentUrl } from "@/lib/agent-url"
 import {
   ErrorPageScreen,
   type HttpErrorCode,
@@ -51,6 +54,7 @@ import { PmServiceProvider, pmErrorMessage, PmServiceError, usePmEntities, usePm
 import { PmAgentProvider } from "./agent/agent-panel-context"
 import { PmCommandPalette } from "./service/pm-command-palette"
 import { PmAuthPageShell } from "./service/pm-auth-page"
+import { isPmEmbedded, postPmEmbed } from "@/lib/embed"
 import { PmUserMenu } from "./service/pm-user-menu"
 import { rememberLastWorkspaceId } from "./service/pm-last-workspace"
 import { PmCommandRecovery } from "./service/pm-ui"
@@ -283,7 +287,7 @@ function PmFrame({ children }: { children: ReactNode }) {
             <Link to="/lab/pm" className="truncate font-medium">
               {en ? "Project Management" : "项目管理"}
             </Link>
-            <Link to="/agent/runs" className="shrink-0 rounded-control px-2 py-1 text-xs hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-ring">{en ? "Run board" : "运行面板"}</Link>
+            <Link to={agentUrl("/runs")} className="shrink-0 rounded-control px-2 py-1 text-xs hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-ring">{en ? "Run board" : "运行面板"}</Link>
             {referenceLayout && <div className="flex shrink-0 items-center gap-1"><span className="mr-2 text-xs text-muted-foreground">{en ? "Demo data" : "演示数据"}</span><Preferences />{pageSection && workspace && <PageSwitcher section={pageSection} activeView={pageVariant} />}</div>}
           </div>
         }
@@ -437,7 +441,7 @@ function ServiceHeaderMenu({
       <DropdownMenuSeparator className={shellStyles.menuSeparator} />
       <DropdownMenuItem render={<Link to={`${base}/settings/general`} data-navigation-close />}><SettingsIcon aria-hidden="true" />{en ? "Workspace settings" : "工作区设置"}</DropdownMenuItem>
       <DropdownMenuItem render={<Link to={`${base}/whiteboard`} data-navigation-close />}><PanelsTopLeft aria-hidden="true" />{en ? "Personal whiteboard" : "个人白板"}</DropdownMenuItem>
-      <DropdownMenuItem render={<Link to="/agent/runs" data-navigation-close />}><Columns3 aria-hidden="true" />{en ? "Run board" : "运行面板"}</DropdownMenuItem>
+      <DropdownMenuItem render={<Link to={agentUrl("/runs")} data-navigation-close />}><Columns3 aria-hidden="true" />{en ? "Run board" : "运行面板"}</DropdownMenuItem>
     </DropdownMenuContent>
   </DropdownMenu>
 }
@@ -452,11 +456,21 @@ function AuthorizedProjectCrumb({ base, projectId, current }: { base: string; pr
   return <Link to={`${base}/projects/${encodeURIComponent(projectId)}`} className={shellStyles.projectCrumb} aria-current={current ? "page" : undefined} title={name}>{name}</Link>
 }
 
+function ExitToAgent({ collapsed = false }: { collapsed?: boolean }) {
+  return <button type="button" data-navigation-close aria-label="Agent" title="Agent"
+    className={collapsed ? shellStyles.railLink : `${shellStyles.navigationLink} w-full text-start`}
+    onClick={() => postPmEmbed({ type: "pm:exit" })}>
+    <Bot className="size-4 shrink-0" aria-hidden="true" />
+    {!collapsed && <span>Agent</span>}
+  </button>
+}
+
 function ServiceFrame({ children }: { children: ReactNode }) {
   const service = usePmService()
   const { workspace, actor, streamState } = service
   useCoreDraftProtection(window.location.origin, actor?.id, service.actorEpoch)
   const en = useI18n().locale === "en"
+  const embedded = isPmEmbedded()
   const location = useLocation()
   const pathname = location.pathname
   const entranceRef = useRouteEntrance<HTMLDivElement>()
@@ -675,18 +689,21 @@ function ServiceFrame({ children }: { children: ReactNode }) {
     ...links.map(([path, icon, label, active]) => ({ key: path, to: `${base}/${path}`, icon, label, active })),
   ]
   const sidebarRail = <nav data-pm-sidebar className={shellStyles.rail} aria-label={en ? "Workspace navigation" : "工作区导航"}>
-    <div className="desktop-titlebar desktop-titlebar-rail flex h-12 shrink-0 items-center justify-center"><DovspaceBrandLink collapsed /></div>
+    {embedded
+      ? !documentWorkbench && <div className="desktop-titlebar desktop-titlebar-rail flex h-12 shrink-0 items-center justify-center"><Button variant="ghost" size="icon" aria-label={en ? "Expand sidebar" : "展开侧栏"} onClick={() => setSidebarCollapsed(false)}><PanelLeftOpen /></Button></div>
+      : <div className="desktop-titlebar desktop-titlebar-rail flex h-12 shrink-0 items-center justify-center"><DovspaceBrandLink collapsed /></div>}
     <PmWorkspaceSwitcher collapsed />
     <div className={shellStyles.railScroll}>
       {workspace && railItems.map(({ key, to, icon: Icon, label, active }) => <Link key={key} to={to} data-navigation-close title={label} aria-label={label} aria-current={active ? "page" : undefined} className={shellStyles.railLink}><Icon className="size-4 shrink-0" aria-hidden="true" /></Link>)}
     </div>
     <div className={shellStyles.railFooter}>
+      {embedded && <ExitToAgent collapsed />}
       {workspace && <Link to={`${settingsRoot}/general`} data-navigation-close title={settingsLabel} aria-label={settingsLabel} aria-current={settingsActive ? "page" : undefined} className={shellStyles.railLink}><SettingsIcon className="size-4 shrink-0" aria-hidden="true" /></Link>}
       {actor && <PmUserMenu collapsed />}
     </div>
   </nav>
   return <ServiceProjectMenuProvider key={menuScope}><div className={`fixed inset-0 min-w-0 ${referenceLayout ? dashboardStyles.page : ""}`} data-pm-product data-pm-actor={actor?.id} data-pm-document-workbench={documentWorkbench || undefined}>
-    <WorkspaceShell layoutMode={documentWorkbench ? "desktop" : "adaptive"} mobileNavigation headerPlacement="main" defaultSidebarWidth={252} sidebarMinWidth={200} sidebarMaxWidth={360} sidebarResizable={!documentWorkbench} inspectorOpen={false} bottomPanelOpen={false}
+    <WorkspaceShell layoutMode={documentWorkbench ? "desktop" : "adaptive"} mobileNavigation headerPlacement="main" hideHeader={embedded} defaultSidebarWidth={252} sidebarMinWidth={200} sidebarMaxWidth={360} sidebarResizable={!documentWorkbench} inspectorOpen={false} bottomPanelOpen={false}
       sidebarCollapsed={documentWorkbench || sidebarCollapsed} onSidebarCollapsedChange={setSidebarCollapsed} collapsedSidebar={documentWorkbench ? undefined : sidebarRail} activityBar={documentWorkbench ? sidebarRail : undefined}
       sidebarHeader={documentWorkbench ? undefined : <DovspaceBrandLink />}
       title={<nav className={shellStyles.breadcrumb} aria-label={en ? "Breadcrumb" : "面包屑导航"}>
@@ -703,6 +720,7 @@ function ServiceFrame({ children }: { children: ReactNode }) {
             <section aria-label={en ? "Personal" : "个人"} className={shellStyles.personalSection}>
               <h2 className={shellStyles.sectionHeading}>{en ? "Personal" : "个人"}</h2>
               <Link to={`${base}/home`} data-navigation-close aria-current={homePage ? "page" : undefined} className={navigationLinkClass}><Home className="size-4 shrink-0" aria-hidden="true" /><span className="min-w-0 truncate" title={homeLabel}>{homeLabel}</span></Link>
+              {embedded && <ExitToAgent />}
               {personalLinks.map(([personal, Icon, label]) => <Link key={personal} to={`${base}/issues?scope=${personal}`} data-navigation-close aria-current={issueCollection && scope === personal ? "page" : undefined} className={navigationLinkClass}><Icon className="size-4 shrink-0" aria-hidden="true" /><span className="min-w-0 truncate" title={label}>{label}</span></Link>)}
             </section>
             <section aria-label={en ? "Workspace" : "工作区"}>

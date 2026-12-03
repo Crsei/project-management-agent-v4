@@ -240,11 +240,9 @@ test('native authentication uses original flow and private interaction output; c
       const model = await f.cli(['models', 'options', 'cli-account', '--model', 'controlled-model', '--consent', 'native-probe']) as { optionDescriptors: { id: string }[]; defaultSelections: unknown[] };
       assert.equal(model.optionDescriptors[0]!.id, 'effort');
       assert.deepEqual(model.defaultSelections, [{ id: 'effort', value: 'high' }]);
-      const defaultFile = await f.file({ revision: 0, selection: { providerInstanceId: 'cli-account', model: 'controlled-model', modelOptions: [{ id: 'effort', value: 'high' }], interactionMode: 'plan' } });
-      const defaults = await f.cli(['settings', 'chat-defaults', 'set', '--file', defaultFile, '--consent', 'native-probe']) as { defaults: { revision: number; selection: { model: string } } };
-      assert.equal(defaults.defaults.selection.model, 'controlled-model');
-      const invalidOption = await f.file({ revision: defaults.defaults.revision, selection: { providerInstanceId: 'cli-account', model: 'controlled-model', modelOptions: [{ id: 'effort', value: 'invented-value' }] } });
-      await assert.rejects(f.cli(['settings', 'chat-defaults', 'set', '--file', invalidOption, '--consent', 'native-probe']), { status: 400 });
+      const defaults = await f.cli(['settings', 'chat-defaults', 'get', '--consent', 'native-probe']) as { selection: unknown };
+      assert.equal(defaults.selection, null);
+      await assert.rejects(f.cli(['settings', 'chat-defaults', 'set']), /Unknown agent settings chat-defaults command/);
     });
   } finally { Object.assign(adapter, original); }
 });
@@ -291,13 +289,10 @@ test('maintenance requires explicit action consent, respects active execution lo
   }
 });
 
-test('real defaults, Usage prices/sources, diagnostics and missing ledger retain revision and unknown semantics', async () => {
+test('last-used selection, Usage prices/sources, diagnostics and missing ledger retain revision and unknown semantics', async () => {
   await fixture(async f => {
-    const defaults = await f.cli(['settings', 'chat-defaults', 'get', '--consent', 'native-probe']) as { defaults: { revision: number } };
-    const defaultFile = await f.file({ revision: defaults.defaults.revision, selection: null });
-    const saved = await f.cli(['settings', 'chat-defaults', 'set', '--file', defaultFile]) as { defaults: { revision: number } };
-    assert.ok(saved.defaults.revision > defaults.defaults.revision);
-    await assert.rejects(f.cli(['settings', 'chat-defaults', 'set', '--file', defaultFile]), { status: 409 });
+    const defaults = await f.cli(['settings', 'chat-defaults', 'get', '--consent', 'native-probe']) as { selection: unknown };
+    assert.equal(defaults.selection, null);
     const health = await f.cli(['provider', 'health-settings', 'get']) as { revision: number };
     const healthFile = await f.file({ revision: health.revision, healthRefreshIntervalSeconds: 0 });
     await f.cli(['provider', 'health-settings', 'set', '--file', healthFile]);

@@ -11,7 +11,7 @@
 - [`apps/web/src/components/blocks`](../../apps/web/src/components/blocks)
 - [`apps/web/src/lib`](../../apps/web/src/lib)
 - [`apps/web/src/views/pm`](../../apps/web/src/views/pm)
-- [`apps/web/src/features/agent/components/ui`](../../apps/web/src/features/agent/components/ui)
+- [`apps/agent-web/src/features/agent/components/ui`](../../apps/agent-web/src/features/agent/components/ui)
 - `apps/web/src/features/pm/service` 中的页面壳、表单与展示适配
 
 ## 归属

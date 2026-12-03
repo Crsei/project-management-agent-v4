@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { pmApiUrl } from "@/lib/api-base";
 import type {
   BundledSkillsCatalog,
   InstallBundledSkillsRequest,
@@ -44,7 +45,7 @@ export class BundledSkillsError extends Error {
 
 /** Both entry points use existing independent Agent access, through the same-origin proxy. */
 async function agentJson<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(`/agent/api${path}`, {
+  const response = await fetch(pmApiUrl(`/agent/api${path}`), {
     ...init, credentials: "same-origin", cache: "no-store", redirect: "error",
     headers: { Accept: "application/json", ...(init.body ? { "Content-Type": "application/json" } : {}), ...init.headers },
   });

@@ -186,6 +186,157 @@ importers:
         specifier: 8.71.2
         version: 8.71.2(eslint@10.12.0(jiti@2.7.0))(typescript@6.0.3)
 
+  apps/agent-web:
+    dependencies:
+      '@agent-workspace/client-runtime':
+        specifier: workspace:*
+        version: link:../../packages/agent-client-runtime
+      '@agent-workspace/contracts':
+        specifier: workspace:*
+        version: link:../../packages/agent-contracts
+      '@assistant-ui/ai-sdk':
+        specifier: ^0.0.12
+        version: 0.0.12(@opentelemetry/api@1.10.0)(@types/react@19.3.0)(ai@7.0.153(zod@4.6.7))(react@19.3.0)(redis@5.12.1(@opentelemetry/api@1.10.0))(zod@4.6.7)
+      '@assistant-ui/core':
+        specifier: ^0.3.28
+        version: 0.3.31(@assistant-ui/store@0.3.22(@assistant-ui/tap@0.9.24(@types/react@19.3.0)(react@19.3.0))(@types/react@19.3.0)(react@19.3.0))(@assistant-ui/tap@0.9.24(@types/react@19.3.0)(react@19.3.0))(@opentelemetry/api@1.10.0)(@types/react@19.3.0)(ai@7.0.153(zod@4.6.7))(react@19.3.0)(redis@5.12.1(@opentelemetry/api@1.10.0))
+      '@assistant-ui/react':
+        specifier: 0.15.28
+        version: 0.15.28(@opentelemetry/api@1.10.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(ai@7.0.153(zod@4.6.7))(immer@11.1.21)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(redis@5.12.1(@opentelemetry/api@1.10.0))(use-sync-external-store@1.7.0(react@19.3.0))
+      '@assistant-ui/react-markdown':
+        specifier: ^0.14.22
+        version: 0.14.24(@assistant-ui/react@0.15.28(@opentelemetry/api@1.10.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(ai@7.0.153(zod@4.6.7))(immer@11.1.21)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(redis@5.12.1(@opentelemetry/api@1.10.0))(use-sync-external-store@1.7.0(react@19.3.0)))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@assistant-ui/react-syntax-highlighter':
+        specifier: ^0.14.7
+        version: 0.14.7(@assistant-ui/react-markdown@0.14.24(@assistant-ui/react@0.15.28(@opentelemetry/api@1.10.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(ai@7.0.153(zod@4.6.7))(immer@11.1.21)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(redis@5.12.1(@opentelemetry/api@1.10.0))(use-sync-external-store@1.7.0(react@19.3.0)))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@assistant-ui/react@0.15.28(@opentelemetry/api@1.10.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(ai@7.0.153(zod@4.6.7))(immer@11.1.21)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(redis@5.12.1(@opentelemetry/api@1.10.0))(use-sync-external-store@1.7.0(react@19.3.0)))(@types/react-syntax-highlighter@15.5.13)(@types/react@19.3.0)(react-syntax-highlighter@16.1.2(react@19.3.0))(react@19.3.0)
+      '@base-ui/react':
+        specifier: ^1.8.0
+        version: 1.8.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@dnd-kit/core':
+        specifier: ^6.3.1
+        version: 6.3.1(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@dnd-kit/utilities':
+        specifier: ^3.2.2
+        version: 3.2.2(react@19.3.0)
+      '@pierre/diffs':
+        specifier: ^1.6.1
+        version: 1.6.1(@shikijs/themes@4.5.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@pm/cc-switch-ui':
+        specifier: workspace:*
+        version: link:../../vendor/cc-switch
+      '@pm/openhands-extensions':
+        specifier: workspace:*
+        version: link:../../vendor/openhands-extensions
+      '@pm/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@tanstack/react-query':
+        specifier: 5.104.1
+        version: 5.104.1(react@19.3.0)
+      '@tanstack/react-virtual':
+        specifier: ^3.14.20
+        version: 3.14.20(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@tiptap/react':
+        specifier: ^3.32.0
+        version: 3.32.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.32.0(@tiptap/pm@3.32.0))(@tiptap/pm@3.32.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@tiptap/starter-kit':
+        specifier: ^3.32.0
+        version: 3.32.0
+      ai:
+        specifier: ^7.0.130
+        version: 7.0.153(zod@4.6.7)
+      class-variance-authority:
+        specifier: 0.7.1
+        version: 0.7.1
+      dompurify:
+        specifier: ^3.4.17
+        version: 3.4.17
+      katex:
+        specifier: 0.18.2
+        version: 0.18.2
+      lucide-react:
+        specifier: ^1.52.0
+        version: 1.61.0(@types/react@19.3.0)(react@19.3.0)
+      mermaid:
+        specifier: 11.17.2
+        version: 11.17.2
+      micromark-util-decode-string:
+        specifier: ^2.0.1
+        version: 2.0.1
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
+      react-dom:
+        specifier: 19.3.0
+        version: 19.3.0(react@19.3.0)
+      react-router:
+        specifier: 7.18.4
+        version: 7.18.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      react-router-dom:
+        specifier: 7.18.4
+        version: 7.18.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      rehype-katex:
+        specifier: ^7.0.1
+        version: 7.0.1
+      remark-gfm:
+        specifier: ^4.0.1
+        version: 4.0.1
+      remark-math:
+        specifier: ^6.0.0
+        version: 6.0.0
+      remark-parse:
+        specifier: 11.0.0
+        version: 11.0.0
+      shiki:
+        specifier: 4.5.0
+        version: 4.5.0
+      streamdown:
+        specifier: 2.5.0
+        version: 2.5.0(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      tw-animate-css:
+        specifier: ^1.4.0
+        version: 1.4.0
+      tw-shimmer:
+        specifier: ^0.4.13
+        version: 0.4.14(tailwindcss@4.3.3)
+      unified:
+        specifier: 11.0.5
+        version: 11.0.5
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+      zustand:
+        specifier: 5.0.15
+        version: 5.0.15(@types/react@19.3.0)(immer@11.1.21)(react@19.3.0)(use-sync-external-store@1.7.0(react@19.3.0))
+    devDependencies:
+      '@tailwindcss/vite':
+        specifier: 4.3.3
+        version: 4.3.3(vite@8.3.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+      '@types/katex':
+        specifier: ^0.16.8
+        version: 0.16.8
+      '@types/node':
+        specifier: ^24
+        version: 24.19.2
+      '@types/react':
+        specifier: ^19
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: ^19
+        version: 19.3.0(@types/react@19.3.0)
+      '@vitejs/plugin-react':
+        specifier: 6.1.2
+        version: 6.1.2(vite@8.3.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+      tailwindcss:
+        specifier: 4.3.3
+        version: 4.3.3
+      typescript:
+        specifier: ^6.0.2
+        version: 6.0.3
+      vite:
+        specifier: 8.3.4
+        version: 8.3.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+
   apps/desktop:
     dependencies:
       electron-updater:
@@ -838,6 +989,9 @@ importers:
       react-dom:
         specifier: 19.3.0
         version: 19.3.0(react@19.3.0)
+      react-router:
+        specifier: 7.18.4
+        version: 7.18.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       tailwind-merge:
         specifier: 3.5.0
         version: 3.5.0

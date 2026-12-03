@@ -78,7 +78,8 @@ export function inspectThreadRetention(db: DatabaseSync, threadId: string, allow
     const related = threads.has(threadId) || [...gens].some(id => ids.has(id));
     if (!related) continue;
     const policy = namespacePolicy(row.namespace);
-    if (policy?.deletion === "visible" || row.namespace === "provider:t3code:continuations" || row.namespace === "mcp-app-model-context-v1") deleteRecords.push({ namespace: row.namespace, key: row.key });
+    if (policy?.deletion === "visible" || row.namespace === "provider:t3code:continuations" || row.namespace === "mcp-app-model-context-v1"
+      || row.namespace === "source-control:links-v1" && value?.threadId === threadId) deleteRecords.push({ namespace: row.namespace, key: row.key });
     else if (["chat:events", "native-output", "chat:execution-grants", "mcp-app-producing-items-v1"].includes(row.namespace) && ![...gens].some(id => retained.has(id))) deleteRecords.push({ namespace: row.namespace, key: row.key });
     else if (["pm-content-provenance", "pm-quote-provenance"].includes(row.namespace) && !references.some(reference => reference.namespace === row.namespace && reference.key === row.key))
       deleteRecords.push({ namespace: row.namespace, key: row.key });

@@ -423,7 +423,7 @@ function restoreOwnedLinks(root: string, links: BundleLink[]): void {
 function excludeNativeSessions(db: DatabaseSync): void {
   // Continuations are executable native resume/fork state, not Chat or PM history.
   // This database is the private export snapshot; the source is read-only.
-  db.exec("DELETE FROM records WHERE namespace = 'provider:t3code:continuations'");
+  db.exec("DELETE FROM records WHERE namespace IN ('provider:t3code:continuations', 'chat:provider-bindings')");
   const update = db.prepare("UPDATE records SET value = ? WHERE namespace = ? AND key = ?");
   for (const row of db.prepare("SELECT namespace, key, value FROM records WHERE namespace IN ('chat:threads', 'chat:generations', 'durable:runs')").all()) {
     const value = parseObject(String(row.value));
@@ -613,8 +613,8 @@ function loadBundle(value: string): { root: string; manifest: AgentBackupManifes
     for (const row of copied.prepare("SELECT value FROM records WHERE namespace=?").iterate(EVALUATION_NAMESPACES.policies))
       if (parseObject(String(row.value)).enabled !== false) throw new Error("Copied sampling policies must be OFF.");
     if (manifest.secrets === "exclude") {
-      if (copied.prepare("SELECT 1 FROM records WHERE namespace='provider:t3code:continuations' LIMIT 1").get())
-        throw new Error("Credential-excluded backup retains executable native continuations.");
+      if (copied.prepare("SELECT 1 FROM records WHERE namespace IN ('provider:t3code:continuations','chat:provider-bindings') LIMIT 1").get())
+        throw new Error("Credential-excluded backup retains executable native continuations or provider bindings.");
       for (const row of copied.prepare("SELECT namespace,value FROM records WHERE namespace IN ('chat:threads','chat:generations','durable:runs')").iterate()) {
         const value = parseObject(String(row.value));
         if ("nativeSession" in value || row.namespace === "chat:threads" && ["nativeMessageId", "nativeSystemPrompt", "nativeScope", "nativeEnvironment", "pendingFork", "pendingForkScope", "pendingForkEnvironment"].some(field => field in value) ||

@@ -15,14 +15,14 @@
     },
     {
       "path": "pnpm-lock.yaml",
-      "sha256": "85f5ce4cf86982f7e109c7fc9f210a53bdd8e7b657864764ccc6612cb66e2b35",
-      "bytes": 754234,
+      "sha256": "fbfa1ad2dddb53fe061df11bddf04197e399562417c21424229e84181c32abe3",
+      "bytes": 761119,
       "mode": 420
     },
     {
       "path": "pnpm-workspace.yaml",
-      "sha256": "8583531151175cbc7651926ea32e929a6f94f1029c937591579c1792370b79e9",
-      "bytes": 2067,
+      "sha256": "12a45d8dbe66f132bc9f4593b50e3b1738fd43abeb86c9da875f8b34fff3b4dc",
+      "bytes": 2086,
       "mode": 420
     },
     {
@@ -33,8 +33,8 @@
     },
     {
       "path": "apps/web/vite.config.ts",
-      "sha256": "ebc151eaac58eb679093836ce012df405682189fe8bf28327f4396caed076762",
-      "bytes": 5367,
+      "sha256": "3db2172b5b81e64a29d7bb94862a01050b6650bebb1cc2b7443160ea56cc9cf1",
+      "bytes": 6992,
       "mode": 420
     },
     {

@@ -4,9 +4,11 @@ import { designPrompt, readDesignCandidate, type DesignCandidate } from './desig
 import { Link } from 'react-router';
 import type { ProviderInstance, ProvidersResponse } from '@agent-workspace/contracts/provider';
 import { chatOnlyExecutionSelection, type RemoteSettings } from '@agent-workspace/contracts/chat';
-import { workspaceClient } from '@agent/src/network';
+import { workspaceClient } from '@/lib/agent-client';
 import type { RoadmapPlan } from '../../../../../../packages/contracts/src/product-roadmap';
 import { applyCandidate, planningPrompt, planningRecordSchema, readCandidate, type PlanningCandidate, type PlanningHistory, type PlanningRecord } from './agent-planning';
+import { pmApiUrl } from '@/lib/api-base';
+import { agentUrl } from '@/lib/agent-url';
 
 async function read<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const response = await workspaceClient.fetch(workspaceClient.url(path), { method, ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), signal: AbortSignal.timeout(45000) });
@@ -41,7 +43,7 @@ export function AgentRoadmapPlanner({ plan, revision, storageKey, workspaceId, p
     if (!record || flight.current) return;
     try {
       // Recheck PM authorization before reading any recovered Chat output.
-      const response = await fetch(`/api/v1/workspaces/${encodeURIComponent(workspaceId)}/projects/${encodeURIComponent(projectId)}/product-roadmap`, { credentials: 'same-origin', signal: AbortSignal.timeout(15000) });
+      const response = await fetch(pmApiUrl(`/api/v1/workspaces/${encodeURIComponent(workspaceId)}/projects/${encodeURIComponent(projectId)}/product-roadmap`), { credentials: 'same-origin', signal: AbortSignal.timeout(15000) });
       if (!response.ok) throw new Error('项目当前不可访问，请重新登录或核对权限。');
       const h = await read<PlanningHistory>(`/api/chat/threads/${record.threadId}/history`);
       if (!alive.current) return;
@@ -114,7 +116,7 @@ export function AgentRoadmapPlanner({ plan, revision, storageKey, workspaceId, p
       <label>补充要求（可选）<textarea rows={2} maxLength={4000} value={instruction} onChange={e => setInstruction(e.target.value)} placeholder={onDesignCandidate ? "例如：浅色、简洁；左侧导航，右侧列表与详情；统一空态和错误提示" : "例如：先做能演示的版本，暂时不做登录"} /></label>
       <p className="roadmap-muted">点击后会将产品需求、草稿和补充要求发送给所选 AI 服务并消耗其额度，保留本次对话。只生成方案，不编写代码、创建任务或发布产品。</p>
       <button className="primary" disabled={disabled || busy || storageBroken || !ready || !plan.brief.idea.trim()} onClick={() => void start()}>{onDesignCandidate ? "生成设计草稿" : "生成路线候选"}</button></>}
-    {record && <div className="roadmap-actions"><button disabled={busy} onClick={() => { setWatch(true); void check(); }}>核对原结果</button><button disabled={busy || !!candidate} onClick={() => void stop()}>停止生成</button><Link to={`/agent/workspace?${new URLSearchParams({ workspace: workspaceId, project: projectId, thread: record.threadId })}`}>查看生成对话</Link><button disabled={busy} onClick={() => void clear()}>停止并结束本次生成</button></div>}
+    {record && <div className="roadmap-actions"><button disabled={busy} onClick={() => { setWatch(true); void check(); }}>核对原结果</button><button disabled={busy || !!candidate} onClick={() => void stop()}>停止生成</button><Link to={agentUrl("/workspace", { workspace: workspaceId, project: projectId, threadId: record.threadId })}>查看生成对话</Link><button disabled={busy} onClick={() => void clear()}>停止并结束本次生成</button></div>}
     {status && <p role="status">{status}</p>}{error && <CanvasOperationNotice message={error} />}
     {candidate && <div aria-label="候选审阅"><h3>为什么这样拆</h3><p className="roadmap-agent-prose">{candidate.summary}</p>
       {candidate.questions.length > 0 && <><h3>请先补充这些决定</h3><ul>{candidate.questions.map((q, i) => <li key={i}>{q}</li>)}</ul><p>请回到「明确产品」补充需求，然后重新生成。</p></>}

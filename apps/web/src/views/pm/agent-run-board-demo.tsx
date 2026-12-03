@@ -134,7 +134,7 @@ export default function AgentRunBoardDemo() {
             getItemId={run => run.id}
             getItemLabel={run => text(run.title)}
             getGroupIcon={status => <span className={styles.statusDot} data-status={status} aria-hidden="true" />}
-            renderItem={(run, group) => <AgentRunCard
+            renderItem={run => <AgentRunCard
               id={run.id}
               title={text(run.title)}
               agent={run.agent}
@@ -142,8 +142,6 @@ export default function AgentRunBoardDemo() {
               model={run.model}
               folder={run.project}
               branch={run.branch}
-              status={run.status}
-              statusLabel={group.label}
               metadata={run.elapsed}
               metadataLabel={`${text(["示例耗时", "Example duration"])}: ${run.elapsed}`}
               step={text(run.step)}

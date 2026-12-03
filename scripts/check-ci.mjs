@@ -235,6 +235,7 @@ process.exit(result.status ?? 1);
         'apps/server/agent/src/**/*.test.ts', 'apps/web/src/**/*.test.ts', 'scripts/*.test.mjs',
         'benchmarks/dovspace/evaluation/*.test.ts', 'vendor/openhands-extensions/scripts/provenance.test.mjs',
       ], { supervised: true });
+      await node('Agent Web model and navigation tests', ['--import', './apps/agent-web/scripts/test-aliases.mjs', '--test', 'apps/agent-web/src/**/*.test.ts'], { supervised: true });
     });
   } catch (error) { failure = error; }
   const cleanupErrors = [];

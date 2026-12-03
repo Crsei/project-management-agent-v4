@@ -2,7 +2,7 @@
 @import "./styles/fonts.css";
 @import "./styles/theme.css";
 @import "./styles/settings-material.css";
-@import "./features/agent/styles/globals.css";
+@import "./styles/agent-globals.css";
 @source "../../../packages/ui/src";
 @custom-variant dark (&:where(.dark, .dark *));
 

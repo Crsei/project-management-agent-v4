@@ -210,7 +210,8 @@ export type ClientAuth =
   | { type: 'none' }
   | { type: 'bearer'; token: string | (() => string | Promise<string>) }
   | { type: 'cookie'; credentials: 'same-origin' | 'include'; cookie?: () => string | undefined | Promise<string | undefined>; onSetCookie?: (cookies: readonly string[]) => void };
-export type ClientOptions = { baseUrl: string; auth: ClientAuth; fetch?: typeof globalThis.fetch };
+/** `pathPrefix` mounts the same client behind a gateway alias (for example `/pm-api`). */
+export type ClientOptions = { baseUrl: string; auth: ClientAuth; pathPrefix?: string; fetch?: typeof globalThis.fetch };
 export type RequestOptions = { signal?: AbortSignal };
 export type StreamOptions = RequestOptions & { after?: string; projectId?: string; lastEventId?: string };
 
@@ -244,6 +245,7 @@ function isReceipt(value: unknown): value is CommandReceipt {
 
 export class ProjectManagementClient {
   #baseUrl: URL;
+  #pathPrefix: string;
   #auth: ClientAuth;
   #fetch: typeof globalThis.fetch;
   readonly accountRecovery = new AccountRecoveryClient((path, input) => this.#send('POST', path, { signal: AbortSignal.timeout(20_000) }, input));
@@ -284,12 +286,15 @@ export class ProjectManagementClient {
   constructor(options: ClientOptions) {
     this.#baseUrl = new URL(options.baseUrl);
     if (!['http:', 'https:'].includes(this.#baseUrl.protocol) || this.#baseUrl.username || this.#baseUrl.password || this.#baseUrl.search || this.#baseUrl.hash) throw new TypeError('baseUrl must be an HTTP(S) URL without embedded credentials, query or fragment');
+    const pathPrefix = options.pathPrefix ?? '';
+    if (pathPrefix !== '' && (!pathPrefix.startsWith('/') || pathPrefix.endsWith('/') || pathPrefix.includes('?') || pathPrefix.includes('#'))) throw new TypeError('pathPrefix must be an absolute path without a trailing slash');
+    this.#pathPrefix = pathPrefix;
     this.#auth = options.auth;
     this.#fetch = options.fetch ?? globalThis.fetch.bind(globalThis);
   }
   async #send(method: string, path: string, options: RequestOptions = {}, body?: unknown, query: Record<string, string | number | undefined> = {}, extraHeaders: Record<string, string> = {}): Promise<Response> {
     const url = new URL(this.#baseUrl);
-    url.pathname = this.#baseUrl.pathname.replace(/\/$/, '') + path;
+    url.pathname = this.#baseUrl.pathname.replace(/\/$/, '') + this.#pathPrefix + path;
     for (const [key, value] of Object.entries(query)) if (value !== undefined) url.searchParams.set(key, String(value));
     const headers = new Headers({ Accept: 'application/json', ...extraHeaders });
     if (body !== undefined) headers.set('Content-Type', 'application/json');

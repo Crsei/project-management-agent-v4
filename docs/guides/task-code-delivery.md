@@ -5,6 +5,8 @@
 
 日期：2026-10-31。范围：一个任务 → 独立分支/worktree → 用户选 Provider 的 Agent Chat → 显式验证、提交、推送 → Draft PR → 手动刷新 CI/评审。**源码与隔离测试不是 GitHub/真实 Agent 端到端验收。**
 
+> 2026-11-28：任务详情恢复“代码交付 · GitHub”折叠区。折叠摘要显示当前交付阶段或 Draft PR、CI 通过/失败数；展开后可查看分支、HEAD、PR、CI 检查和评审快照，并继续分别确认开发、验证、提交、推送和 Draft PR。工作流交付工作台仍隐藏。
+
 ## 边界与已有设计
 
 遵循 [Markdown 集成 ADR](../architecture/adr/0003-markdown-core.md)、[Agent 与 PM 交互矩阵](agent-chat.md)。不恢复 v3 完整执行计划、业务 Run/审批模型，不新增角色或完成规则。
@@ -19,7 +21,7 @@
 
 1. 在 Agent 服务实际运行环境准备 Git、GitHub CLI `gh`、Git 提交身份、当前用户自己的 GitHub 认证及已就绪 Provider。不能把宿主机认证等同于容器认证；不自动挂载或复制全局凭据。
 2. 在 Agent Chat 打开实际 Git 仓库**根目录**，准备交付时明确选择该独立 Agent Workspace；不要求目录归属于 PM 项目。多个仓库各自独立，不使用旧项目 file-area 或 PM 文档存储回退。`origin` 必须是无凭据 `https://github.com/owner/repo[.git]` 或 `git@github.com:owner/repo.git`，读取与推送地址一致。第一版不支持 Enterprise、SSH 别名、fork 或本地远端。
-3. 保存一个项目内任务，在任务详情展开「代码交付 · GitHub」。明确填入实际远端基准分支，不能假定叫 `master` 或 `main`。空仓库需先由用户初始化基准分支。
+3. 保存一个项目内任务，在任务详情的“代码交付 · GitHub”折叠区明确填入实际远端基准分支，不能假定叫 `master` 或 `main`。空仓库需先由用户初始化基准分支。已完成任务可从状态行的确认式“准备 Draft PR”快捷入口打开同一折叠区并聚焦基准分支；该确认只展开界面，不自动创建分支、提交或推送。
 4. 创建 `codex/task-<编号>-<交付ID前8位>`，固定 fetch 得到的 base SHA。工作目录在当前 Agent 数据目录 `task-worktrees/<deliveryId>`，不 checkout/reset/clean 用户原目录；保留原目录未提交修改。
 5. 每次启动开发均由用户选择已有 Provider 和模型。交付收据绑定原 PM 任务、明确的业务授权和 v2 目录选择，服务端解析 owned worktree；普通 Session 本身不具有 PM 项目所有者，客户端 `custom`/cwd 不能改绑。会话中的 Files/Git/Terminal 根据交付收据定位 worktree。Codex 开发请求可显式确认 `allowWorktreeWrite: true`：应用服务先持久化本次确认，启动时按当前任务授权及 owned worktree 重新核验，才选择 `workspaceWrite`；普通 Chat、旧记录或未确认请求仍为只读。
 6. 在原 Agent 会话查看开发、工具交互及输出。开发结束后点击刷新，再明确填写验证命令。执行上限 120 秒，使用最小进程环境；保存退出码、代码指纹、时间和输出摘要，不保存原始输出/凭据。**退出 0 只证明该命令成功，不证明验收标准覆盖充分。** 命令失败、超时或执行期间内容变化都不产生通过证据。
@@ -32,7 +34,7 @@
 
 ## 执行与交接简报
 
-任务的代码交付／工作流区域提供只读执行简报，分开显示当前 PM 要求、原任务快照、Delivery／Workflow／Session／generation 身份、当前 Git 观察、测试／CI／Review、原操作身份与下一步。读取只查询原事实，不刷新收据、创建会话或重放操作；Git 不可读取时为 unknown，目录身份变化时拒绝。
+任务的代码交付区域提供只读执行简报，分开显示当前 PM 要求、原任务快照、Delivery／Workflow／Session／generation 身份、当前 Git 观察、测试／CI／Review、原操作身份与下一步。读取只查询原事实，不刷新收据、创建会话或重放操作；Git 不可读取时为 unknown，目录身份变化时拒绝。
 
 实际派发的 `purpose` 支持 `analysis`、`development`、`review`、`recovery`。只有 development 可使用本次明确确认的 worktree 写入能力，其余阶段是只读指导；这仍不是完整文件系统沙箱。必需正文、约束或关系被裁剪，以及组合输入超过预算时拒绝派发，不默默截断。缺失验收作为缺口交给 Agent 核对，不补造成通过标准。
 

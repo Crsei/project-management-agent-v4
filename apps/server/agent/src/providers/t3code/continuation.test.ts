@@ -11,7 +11,7 @@ import type { ProviderContinuationRequest } from "@t3tools/provider-core/server/
 import { ProviderDriverKind, ProviderInstanceId, ThreadId, OrchestrationV2ProviderSessionJson, OrchestrationV2ProviderThreadJson, OrchestrationV2ProviderTurnJson } from "@t3tools/contracts";
 import { AcpProviderCapabilitiesV2 } from "@t3tools/provider-acp/server/adapter";
 import type { PmProviderLease } from "./contract.ts";
-import { bindPmContinuationSink, continuationKey, makePmProviderContinuationRequests, nextPmOrdinal, nextPmProviderTurnOrdinal, PM_CONTINUATIONS, readPmContinuation, savePmContinuation } from "./continuation.ts";
+import { bindPmContinuationSink, continuationKey, continuationRef, listPmContinuationRefs, makePmProviderContinuationRequests, nextPmOrdinal, nextPmProviderTurnOrdinal, PM_CONTINUATIONS, readPmContinuation, savePmContinuation } from "./continuation.ts";
 import { closeStore, readRecord, writeRecord } from "../../durable/store.ts";
 import { initializeNativeOutput, emitNativeNotification, endNativeOutput, getNativeOutput } from "../../durable/native-output.ts";
 import type { ProviderDriverContext } from "../driver-adapter.ts";
@@ -524,4 +524,39 @@ test("a worker cleanup failure remains visible when the queue scope later closes
     assert.ok(error.errors.includes(failure));
     return true;
   });
+});
+
+test("continuationRef decodes stored cursors and listPmContinuationRefs is newest-first and tolerant", () => {
+  const first = savePmContinuation({ lease, protocol: "codex:fixture-handshake", ownerThreadId: "owner", generationId: "generation-old",
+    session, thread, turns: [turn] })!;
+  const record = readPmContinuation(lease, first, "codex:fixture-handshake", "owner")!.record;
+  assert.deepEqual(continuationRef(record), first);
+  assert.equal(continuationRef({ ...record, providerTurnsJson: [{ malformed: true }] }), undefined);
+
+  const threadJson = Schema.encodeSync(OrchestrationV2ProviderThreadJson)(thread);
+  const turnJson = Schema.encodeSync(OrchestrationV2ProviderTurnJson)(turn);
+  const threadFor = (id: string, nativeId: string, status: "idle" | "closed") =>
+    Schema.decodeUnknownSync(OrchestrationV2ProviderThreadJson)({ ...threadJson, id, status, lastRunOrdinal: 1,
+      nativeThreadRef: { driver, nativeId, strength: "strong" } });
+  const turnFor = (id: string, providerThreadId: string, nativeId: string) =>
+    Schema.decodeUnknownSync(OrchestrationV2ProviderTurnJson)({ ...turnJson, id, providerThreadId, ordinal: 1, nativeTurnRef: { driver, nativeId, strength: "strong" } });
+
+  const newerThread = threadFor("provider-thread-new", "native-session-new", "idle");
+  const newer = savePmContinuation({ lease, protocol: "codex:fixture-handshake", ownerThreadId: "owner", generationId: "generation-new",
+    session, thread: newerThread, turns: [turnFor("provider-turn-new", newerThread.id, "native-turn-new")] })!;
+  savePmContinuation({ lease, protocol: "codex:fixture-handshake", ownerThreadId: "owner", generationId: "generation-closed",
+    session, thread: threadFor("provider-thread-closed", "native-session-closed", "closed"),
+    turns: [turnFor("provider-turn-closed", "provider-thread-closed", "native-turn-closed")] });
+  writeRecord("chat:generations", "generation-old", { threadId: "owner", status: "completed", createdAt: "2026-10-30T00:00:00.000Z" });
+  writeRecord("chat:generations", "generation-new", { threadId: "owner", status: "completed", createdAt: "2026-10-31T00:00:00.000Z" });
+  writeRecord("chat:generations", "generation-closed", { threadId: "owner", status: "completed", createdAt: "2026-11-01T00:00:00.000Z" });
+  writeRecord(PM_CONTINUATIONS, "malformed-continuation", { version: 42 });
+
+  const refs = listPmContinuationRefs("owner");
+  assert.deepEqual(refs.map((ref) => ref.sessionId), ["native-session-new", "native-session"]);
+  assert.deepEqual(refs.map((ref) => ref.turnId), ["native-turn-new", "native-turn"]);
+  assert.deepEqual(refs[0], newer);
+  assert.equal(listPmContinuationRefs("owner", "account").length, 2);
+  assert.deepEqual(listPmContinuationRefs("owner", "other-instance"), []);
+  assert.deepEqual(listPmContinuationRefs("another-owner"), []);
 });

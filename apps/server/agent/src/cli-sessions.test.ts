@@ -23,7 +23,7 @@ import { initializeNativeOutput } from './durable/native-output.ts';
 import { registerLiveSteering } from './providers/t3code/live-actions.ts';
 import { grantIdentity, putGrant, type Grant } from './mcp/grants.ts';
 import { invokeMcpTool } from './mcp/tools.ts';
-import { chatOnlyExecutionSelection } from '../../../../packages/agent-contracts/src/chat.ts';
+import { chatOnlyExecutionSelection, readSessionClassification } from '../../../../packages/agent-contracts/src/chat.ts';
 import { agentWorkspaceSchema, executionSelectionSchema } from '../../../../packages/agent-contracts/src/execution.ts';
 import type { NativeInteractionRequest, NativeInteractionResponse } from '../../../../packages/agent-contracts/src/output.ts';
 import { pmToolCallRecordSchema, pmToolRequestSchema, type PmToolCallRecord } from '../../../../packages/agent-contracts/src/pm-tools.ts';
@@ -283,6 +283,27 @@ test('T31 folders retain directory identity through close/reopen and reject repl
   await run(deletion);
   const receipt = printed(z.object({ operation: z.object({ state: z.literal('committed'), operationId: z.literal('original-delete') }) }), await run(['session', 'lifecycle-result', sessionId, 'original-delete']));
   assert.equal(receipt.operation.state, 'committed');
+});
+
+test('session classification CLI writes display metadata with revision CAS', async () => {
+  const sessionId = await createSession();
+  const revision = getThread(sessionId)!.revision;
+  const response = printed(z.object({ thread: z.object({ revision: z.number() }) }), await run([
+    'session', 'classify', sessionId, '--revision', String(revision),
+    '--creator', 'Alice', '--waiting-for', 'Bob', '--stage', 'review',
+    '--tags', 'ui, board', '--topics', 'filters, classification',
+  ]));
+  assert.equal(response.thread.revision, revision + 1);
+  assert.deepEqual(readSessionClassification(getThread(sessionId)!.custom), {
+    creator: 'Alice', waitingFor: 'Bob', stage: 'review',
+    tags: ['ui', 'board'], topics: ['filters', 'classification'],
+  });
+  await assert.rejects(run(['session', 'classify', sessionId, '--revision', String(revision), '--stage', 'development']), { status: 409 });
+  await run(['session', 'classify', sessionId, '--revision', String(getThread(sessionId)!.revision), '--clear', 'waiting-for,tags']);
+  assert.deepEqual(readSessionClassification(getThread(sessionId)!.custom), {
+    creator: 'Alice', stage: 'review', topics: ['filters', 'classification'],
+  });
+  assert.equal(getThread(sessionId)!.revision, revision + 2);
 });
 
 test('T31 existing external delegation lists only granted history and can launch only pure Chat', async () => {

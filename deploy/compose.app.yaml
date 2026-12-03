@@ -172,6 +172,9 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:${PM_WEB_PORT:-3224}:8080"
+    environment:
+      PM_WEB_ROOT: /srv/pm
+      AGENT_WEB_ROOT: /srv/agent
     read_only: true
     tmpfs:
       - /config

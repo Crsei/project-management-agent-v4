@@ -3,10 +3,13 @@
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  height: 140px;
-  min-height: 140px;
-  gap: 0;
+  height: 110px;
+  min-height: 110px;
+  gap: 4px;
+  border: 1px solid var(--glass-edge);
   border-radius: 12px;
+  background: var(--background);
+  box-shadow: var(--control-shadow);
   appearance: none;
   color: var(--foreground);
   font-family: inherit;
@@ -14,23 +17,19 @@
   cursor: pointer;
 }
 
+.card.card:not([data-selected]):hover {
+  background: var(--background);
+  border-color: var(--border-hover);
+  box-shadow: var(--edge-shadow);
+}
+
+.card.card[data-selected] {
+  background: var(--selection);
+}
+
 .card:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
-}
-
-.provider,
-.folder {
-  min-width: 0;
-  max-width: 60%;
-}
-
-.provider {
-  --label-color: var(--agent);
-}
-
-.folder {
-  --label-color: var(--text-muted);
 }
 
 .truncate {
@@ -40,44 +39,67 @@
   white-space: nowrap;
 }
 
-.status {
-  flex-shrink: 0;
-}
-
-.status[data-status="running"] {
-  color: var(--info);
-}
-
-.status[data-status="waiting"] {
-  color: var(--warning);
-}
-
-.status[data-status="attention"] {
-  color: var(--destructive);
-}
-
-.status[data-status="unknown"] {
-  color: var(--warning);
-}
-
 .card .title {
-  min-height: 0;
+  min-height: 40px;
+  font-weight: 600;
 }
 
-.key {
-  flex: 0 1 auto;
-  max-width: 68px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.projectNumber {
+  flex: none;
+  align-self: flex-start;
+  margin-top: 1px;
+  color: var(--muted-foreground);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
 }
 
-.metadata {
+.agentMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 55%;
+}
+
+.agentLogo {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+}
+
+.agentLogo :global(.provider-glyph) {
+  width: 20px;
+  height: 20px;
+}
+
+.time {
   min-width: 0;
   overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
-.metadata > span,
-.metadata > time {
-  overflow: hidden;
-  text-overflow: ellipsis;
+.projectMark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--glass-edge);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: var(--control-shadow);
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1;
+  text-transform: uppercase;
 }
